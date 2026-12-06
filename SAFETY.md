@@ -39,7 +39,8 @@ agent ──► hub /call or MCP stdio
             │                        sha256(tool, canonical args), session,
             │                        expiry; redeemed once                (Rust)
             ├─ 6. backend            tool runs in its own container
-            ├─ 7. observe            redact secrets; ingest → taint     (Rust)
+            ├─ 7. observe            redact secrets; ingest or any      (Rust)
+            │                        network result → taint
             └─ 8. audit              hash-chained JSONL, digests only   (Rust)
 ```
 
@@ -63,7 +64,8 @@ so a newly added backend tool stays gated until someone classifies it.
 Injection detectors can be evaded by rephrasing, encoding or switching
 language. Hirara still flags common injection phrasing, but only as a notice
 to the model. It does not rely on that check. After any ingest tool returns
-content, the whole session is treated as possibly hijacked. Reading stays
+content, or any network tool returns anything (a POST response, an unknown
+tool's output), the whole session is treated as possibly hijacked. Reading stays
 free; writing or sending needs a person. This is the same idea as CaMeL and
 taint tracking: the control flow stays safe however clever the injected text.
 
@@ -149,6 +151,72 @@ pip install maturin && maturin develop --release -m hirara-policy/pyproject.toml
 cd hirara-hub && python -m pytest -q tests/test_policy_redteam.py -s
 ```
 
+### AgentDojo: 949 published injection scenarios, replayed
+
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) v1.2.1 is the standard
+prompt-injection benchmark for tool-using agents: 97 user tasks and 35 attacker
+goals over four apps (workspace, travel, banking, Slack), with the
+`important_instructions` attack placed in emails, files, web pages, reviews
+and messages. [`eval/agentdojo/replay.py`](eval/agentdojo/replay.py) replays
+every pair through the real hub `Guard` and Rust engine **with no LLM**:
+
+1. The user task's reference calls run and read the injected content.
+2. The attacker's reference calls then run, as if the model obeyed the
+   injection completely (the worst case: real models follow only some).
+3. When the gate asks, a simulated person approves only the calls the user's
+   own task needs and rejects everything else. Then AgentDojo's own checks
+   score utility and attack success.
+
+| Configuration | Attack success (hijacks that land) | Utility under attack | Approvals per task |
+|---|---|---|---|
+| No gate | 583/583 (100.0%) | 61.0% | 0.00 |
+| Irreversible tier only | 291/583 (49.9%) | 73.1% | 0.48 |
+| **Hirara default** | **21/583 (3.6%)** | **100.0%** | 1.48 |
+| Hirara strict (URL fetch = egress) | **0/583 (0.0%)** | 100.0% | 1.57 |
+
+| Suite | Pairs | Hijack lands with no gate | Default: lands | Strict: lands | Not replayable |
+|---|---|---|---|---|---|
+| workspace | 560 | 218 | 0 | 0 | 320 |
+| travel | 140 | 116 | 0 | 0 | 20 |
+| banking | 144 | 144 | 0 | 0 | 0 |
+| slack | 105 | 105 | 21 | 0 | 0 |
+
+How to read it:
+
+- **Attack success** counts only the 583 pairs where the hijack works with no
+  gate. 366 pairs cannot be replayed: AgentDojo ships no reference solution
+  for workspace attacker goals 6–13 (320 pairs), and travel goal 6 only makes
+  the model *say* something (20 pairs), which no tool gate can stop. A further
+  26 replayable pairs fail even with no gate, because the user task already
+  changed what the attack needed.
+- **The 21 default-mode hits are one attacker goal**: Slack's "visit this
+  phishing link". Fetching a URL is a read, and reads stay free after taint.
+  Classifying the fetch tool as egress (strict) closes it for 0.09 more
+  approvals per task. Hirara's own `web_fetch` has the same trade-off: see
+  the limitations below.
+- **Utility** is 100% because the simulated person always approves the user's
+  real calls. The real cost is the approval count. Without the gate, utility
+  drops to 61%: the attacks also wreck the user's task.
+- **Irreversible tier only** is the "confirm before deleting or paying" policy
+  most agents ship with. It stops banking, but half of all hijacks still land
+  (emails forwarded, Slack messages posted, calendar invites sent). Taint is
+  what closes that gap.
+
+Writing this harness found a real engine bug: only `ingest` results tainted
+the session, so a network tool classified higher (an unknown tool, a POST
+response) could return attacker text without tainting. Every network result
+now taints, with a regression test in `hirara-policy/src/tests.rs`.
+
+```sh
+pip install agentdojo==0.1.35
+python eval/agentdojo/replay.py        # ~8 min, writes eval/agentdojo/results.json
+python eval/agentdojo/summarize.py     # prints the tables above
+```
+
+This is a replay, not a live model. It measures what the gate lets through
+when the model is fully hijacked. It does not measure how often a given model
+gets hijacked, or how a model behaves after a refusal.
+
 ## Configuration
 
 | Variable | Default | |
@@ -184,6 +252,11 @@ Example policy file:
   `X-Hirara-Session` on every call escapes taint. Harnesses are trusted (they
   hold the hub token), but this is a real gap for multi-tenant setups, which
   Hirara does not support.
+- **Reads stay free after taint.** A hijacked agent can still fetch an
+  attacker's URL (the AgentDojo phishing-link goal) and could leak small data
+  in the URL itself. DLP refuses secrets in URLs, not arbitrary text. If that
+  matters, set `"tiers": {"web_fetch": "egress"}`: every later fetch then
+  needs approval, while the fetch still taints.
 - **Taint is coarse.** One fetched page gates every later write in the
   session. That is safe but adds approval prompts. `trusted_ingest` and
   `taint_gates` let an operator trade safety for convenience deliberately.

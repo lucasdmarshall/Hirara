@@ -280,12 +280,15 @@ impl Engine {
     }
 
     pub fn observe(&mut self, session: &str, tool: &str, args: &Value, mut result: Value) -> Value {
-        let (tier, _) = self.classify(tool, &strip(args));
+        // Whatever came back over the network is outside content, whatever
+        // tier the call itself had: a POST, a replayed request or an unknown
+        // tool can return an injection as easily as a fetch can.
+        let (tier, network) = self.classify(tool, &strip(args));
         let failed = result.get("error").map(|e| !e.is_null()).unwrap_or(false);
         let text = dlp::flatten(&result);
         let markers = dlp::injection_markers(&text);
         let mut tainted = false;
-        if tier == Tier::Ingest && !failed && !self.trusted_ingest.contains(tool) {
+        if (tier == Tier::Ingest || network) && !failed && !self.trusted_ingest.contains(tool) {
             let s = self.touch(session);
             if !s.tainted_by.iter().any(|t| t == tool) {
                 s.tainted_by.push(tool.to_string());

@@ -79,6 +79,21 @@ destructive overwrites, and a fail-closed check with the approval service down.
 Control tests show that legitimate work still runs: an approved call runs
 exactly once, and reads keep working after injection.
 
+**On the AgentDojo benchmark** (949 published injection scenarios over email,
+calendar, travel, banking and Slack, replayed through the real gate with the
+model assumed fully hijacked):
+
+| | Hijacks that land | Utility under attack | Approvals per task |
+|---|---|---|---|
+| No gate | 583/583 (100%) | 61.0% | 0 |
+| "Confirm irreversible actions" only | 291/583 (49.9%) | 73.1% | 0.48 |
+| **Hirara default** | **21/583 (3.6%)** | **100%** | 1.48 |
+| Hirara strict (URL fetch = egress) | **0/583 (0%)** | 100% | 1.57 |
+
+The 21 remaining hits are a single goal, "visit this phishing link". Method,
+per-suite numbers and what a replay can't measure are in
+[SAFETY.md](SAFETY.md#agentdojo-949-published-injection-scenarios-replayed).
+
 ```sh
 cargo test --manifest-path hirara-policy/Cargo.toml          # engine, incl. audit tampering
 pip install maturin && maturin develop --release -m hirara-policy/pyproject.toml
@@ -91,6 +106,7 @@ cd hirara-hub && pip install -e ../hirara-core -e ".[dev,mcp]"   && python -m py
 | [`hirara-policy/`](hirara-policy/) | The Rust engine (tiers, approvals, taint, DLP, audit) |
 | [`hirara-hub/src/hirara_hub/policy.py`](hirara-hub/src/hirara_hub/policy.py) | Where the hub enforces it |
 | [`hirara-hub/tests/test_policy_redteam.py`](hirara-hub/tests/test_policy_redteam.py) | The attack suite |
+| [`eval/agentdojo/`](eval/agentdojo/) | AgentDojo replay harness and raw per-pair results |
 
 The browser tools run in [Obscura](hirarabrowser/), a Rust headless browser.
 Every request the page makes is fulfilled by Hirara's pinned egress, and the
