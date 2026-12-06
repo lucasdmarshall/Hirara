@@ -1,7 +1,8 @@
 """Browser open — navigate a URL in a managed Playwright session.
 
 ``BrowserEngine`` is injectable so unit tests never need a real Chromium.
-Production uses Playwright Chromium (headless by default).
+Production uses Obscura over CDP (see ``obscura.py``); Playwright Chromium
+remains available with ``CBRO_BROWSER=chromium``.
 
 URLs are cleared through ``hirara_core.resolve_target`` before navigation.
 """
@@ -167,6 +168,14 @@ class FakeEngine:
         self.closed.append(session.session_id)
 
 
+def make_engine(config: BrowserConfig):
+    """The configured engine: Obscura by default, Playwright Chromium on request."""
+    if config.browser_channel == "obscura":
+        from .obscura import ObscuraEngine
+        return ObscuraEngine(config)
+    return PlaywrightEngine(config)
+
+
 class PlaywrightEngine:
     """Real Playwright Chromium/Firefox/WebKit engine."""
 
@@ -259,7 +268,7 @@ async def browser_open(
     sessions = store if store is not None else SessionStore(
         max_sessions=cfg.max_sessions, session_ttl=cfg.session_ttl
     )
-    eng = engine or PlaywrightEngine(cfg)
+    eng = engine or make_engine(cfg)
 
     try:
         target = _validate_url(url, allow_private=cfg.allow_private_urls)
@@ -322,6 +331,7 @@ async def browser_open(
             url=final_url,
             title=title,
         )
+        session.engine = getattr(eng, "name", None)
         await sessions.drain()
         return OpenResult(
             session_id=session.session_id,
@@ -394,15 +404,20 @@ async def browser_click(
 
     page = session.page
     try:
-        wait = getattr(page, "wait_for_selector", None)
-        if callable(wait):
-            await wait(sel, timeout=int(wait_timeout * 1000), state="visible")
-        await page.click(
-            sel,
-            timeout=int(wait_timeout * 1000),
-            button=button,
-            click_count=click_count,
-        )
+        if session.engine == "obscura":
+            from .obscura import click_with_layout_fallback
+            await click_with_layout_fallback(page, sel, timeout_ms=int(wait_timeout * 1000),
+                                             button=button, click_count=click_count)
+        else:
+            wait = getattr(page, "wait_for_selector", None)
+            if callable(wait):
+                await wait(sel, timeout=int(wait_timeout * 1000), state="visible")
+            await page.click(
+                sel,
+                timeout=int(wait_timeout * 1000),
+                button=button,
+                click_count=click_count,
+            )
         title = await page.title()
         url = getattr(page, "url", session.url)
         session.url = url
@@ -675,6 +690,7 @@ __all__ = [
     "PlaywrightEngine",
     "ScreenshotResult",
     "TypeResult",
+    "make_engine",
     "browser_click",
     "browser_open",
     "browser_screenshot",

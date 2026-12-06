@@ -53,7 +53,7 @@ to be inspected.
 | **`dns_lookup`** | ✅ shipped | Resolve DNS (A/AAAA/MX/TXT/…) — [`hiraranet/`](hiraranet/) |
 | **`port_scan`** | ✅ shipped | TCP-connect scan ports on a host — [`hiraranet/`](hiraranet/) |
 | **`service_enum`** | ✅ shipped | Banner/probe service ID on ports — [`hiraranet/`](hiraranet/) |
-| **`browser_open`** | ✅ shipped | Open a URL in headless Chromium — [`hirarabrowser/`](hirarabrowser/) |
+| **`browser_open`** | ✅ shipped | Open a URL in Obscura (Rust headless browser) — [`hirarabrowser/`](hirarabrowser/) |
 | **`browser_click`** | ✅ shipped | Click a selector in a browser session — [`hirarabrowser/`](hirarabrowser/) |
 | **`browser_type`** | ✅ shipped | Type into an input in a browser session — [`hirarabrowser/`](hirarabrowser/) |
 | **`browser_screenshot`** | ✅ shipped | Capture a page/element screenshot — [`hirarabrowser/`](hirarabrowser/) |
@@ -125,7 +125,7 @@ to be inspected.
 New Rust tools are optional in Python installations; see [installation, examples and limits](docs/native-tools.md). Docker builds include them.
 
 Public HTTP tools share destination validation through [`hirara-core`](hirara-core/).
-Browser connections use a pinned transport while Chromium stays offline;
+Browser connections use a pinned transport; the browser itself (Obscura) never reaches the network directly;
 HTML rendering rejects external resources. Conversation URL provenance applies
 specifically to `web_fetch`. See [security boundaries and migration notes](SECURITY.md)
 for tool permissions, private-network opt-ins, authentication, and executor isolation.

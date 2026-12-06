@@ -2,10 +2,13 @@
 
 # Hirarabrowser
 
-**Self-hosted browser tools for AI agents — open pages via Playwright.**
+**Self-hosted browser tools for AI agents, driven by [Obscura](https://github.com/typerobot/obscura) over CDP.**
 
-Part of [Hirara](https://github.com/lucasdmarshall/Hirara). Headless Chromium by
-default. URLs are checked with [`hirara-core`](../hirara-core/) before navigate.
+Part of [Hirara](https://github.com/lucasdmarshall/Hirara). Obscura, a Rust
+headless browser (~30 MB, instant start), by default; Playwright Chromium with
+`CBRO_BROWSER=chromium`. URLs are checked with [`hirara-core`](../hirara-core/)
+before navigation, and every request the page makes is fulfilled by Hirara's
+pinned egress, never by the browser's own network stack.
 
 </div>
 
@@ -27,7 +30,8 @@ default. URLs are checked with [`hirara-core`](../hirara-core/) before navigate.
 ```bash
 pip install -e ../hirara-core
 pip install -e ".[service,mcp]"
-playwright install chromium
+# Obscura: put the release binary on PATH (or set CBRO_OBSCURA_PATH).
+# Only for CBRO_BROWSER=chromium:  playwright install chromium
 ```
 
 ```bash
@@ -97,14 +101,15 @@ docker compose up -d --build
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CBRO_HEADLESS` | `true` | Headless Chromium |
+| `CBRO_HEADLESS` | `true` | Headless (Chromium engine only) |
 | `CBRO_NAV_TIMEOUT` | `30` | Navigation timeout (seconds) |
 | `CBRO_MAX_SESSIONS` | `8` | Concurrent sessions |
 | `CBRO_SESSION_TTL` | `600` | Idle session TTL (seconds) |
 | `CBRO_MAX_TEXT_CHARS` | `50000` | Cap on `include_text` body |
 | `CBRO_MAX_SCREENSHOT_BYTES` | `5000000` | Cap on raw screenshot bytes |
 | `CBRO_ALLOW_PRIVATE_URLS` | `true` (lib) / `false` (image) | Permit RFC1918 / loopback |
-| `CBRO_BROWSER` | `chromium` | `chromium` / `firefox` / `webkit` |
+| `CBRO_BROWSER` | `obscura` | `obscura` / `chromium` (`firefox` / `webkit` are refused by the egress guard) |
+| `CBRO_OBSCURA_PATH` | `obscura` on PATH | Path to the Obscura binary |
 | `CBRO_PORT` | `8700` | Compose host port |
 
 ---
@@ -127,7 +132,20 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-Unit tests use `FakeEngine` — no Chromium download required.
+Unit tests use `FakeEngine` and fake CDP objects; no browser download is required.
+
+### How Obscura is contained
+
+1. Every request is paused over CDP (`Fetch.requestPaused`) and fulfilled by the
+   pinned Hirara egress; anything it cannot handle is aborted.
+2. `obscura serve` runs on 127.0.0.1 with `--proxy http://127.0.0.1:9` (a dead
+   proxy), so a request that escaped interception would go nowhere.
+3. `--allow-private-network`, `--stealth` and `--allow-file-access` are never
+   passed, and `OBSCURA_ALLOW_PRIVATE_NETWORK` / `OBSCURA_PROXY` / proxy variables
+   are stripped from its environment.
+
+If interception cannot be installed, `browser_open` fails instead of browsing
+unguarded.
 
 ---
 

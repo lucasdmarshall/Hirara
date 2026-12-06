@@ -21,6 +21,8 @@ class Session:
     last_used: float = field(default_factory=time.monotonic)
     url: str | None = None
     title: str | None = None
+    # Engine name ("obscura" or None). Engine-specific workarounds key off it.
+    engine: str | None = None
 
 
 class SessionStore:

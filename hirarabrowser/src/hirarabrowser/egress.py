@@ -1,8 +1,9 @@
 """Fulfill browser HTTP requests through a pinned transport.
 
-The browser context is offline: Chromium never connects to a URL itself.
-Redirects are returned to Chromium, whose next request enters this handler
-again. Service workers and WebSockets are disabled by the engine.
+The browser never connects to a URL itself. Chromium runs with an offline
+context; Obscura runs behind a dead proxy (see ``obscura.py``). Redirects are
+returned to the browser, whose next request enters this handler again.
+Service workers and WebSockets are disabled by the engine.
 """
 from __future__ import annotations
 

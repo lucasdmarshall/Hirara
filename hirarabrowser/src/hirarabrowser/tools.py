@@ -304,6 +304,7 @@ class Toolset:
             ],
             "sessions": len(self.store),
             "headless": self.config.headless,
+            "engine": self.config.browser_channel,
         }
 
     @tool_permission('browser_open')
@@ -318,8 +319,8 @@ class Toolset:
         try:
             async with self._open_lock:
                 if self.engine is None:
-                    from .browser import PlaywrightEngine
-                    self.engine = PlaywrightEngine(self.config)
+                    from .browser import make_engine
+                    self.engine = make_engine(self.config)
                 result = await browser_open(
                     url,
                     session_id=session_id,

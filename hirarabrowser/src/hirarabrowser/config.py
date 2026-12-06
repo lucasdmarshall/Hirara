@@ -47,9 +47,12 @@ class BrowserConfig:
     # Explicit opt-in is required in every deployment mode.
     allow_private_urls: bool = False
 
-    # Playwright browser channel: chromium | firefox | webkit
-    browser_channel: str = "chromium"
+    # Engine: obscura (Rust headless browser over CDP, the default) |
+    # chromium | firefox | webkit (Playwright-launched).
+    browser_channel: str = "obscura"
     executable_path: str | None = None
+    # Path to the obscura binary; found on PATH when unset.
+    obscura_path: str | None = None
 
     def __post_init__(self):
         import math
@@ -62,10 +65,11 @@ class BrowserConfig:
     @classmethod
     def from_env(cls) -> "BrowserConfig":
         channel = (os.getenv("CBRO_BROWSER") or cls.browser_channel).strip().lower()
-        if channel not in {"chromium", "firefox", "webkit"}:
-            channel = "chromium"
+        if channel not in {"obscura", "chromium", "firefox", "webkit"}:
+            raise ValueError(f"CBRO_BROWSER must be obscura, chromium, firefox or webkit, not {channel!r}")
         return cls(
             executable_path=os.getenv("CBRO_EXECUTABLE_PATH") or None,
+            obscura_path=os.getenv("CBRO_OBSCURA_PATH") or None,
             headless=_env_bool("CBRO_HEADLESS", cls.headless),
             nav_timeout=_env_float("CBRO_NAV_TIMEOUT", cls.nav_timeout),
             max_sessions=_env_int("CBRO_MAX_SESSIONS", cls.max_sessions),

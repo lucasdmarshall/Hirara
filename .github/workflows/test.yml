@@ -126,6 +126,12 @@ jobs:
           path: policy-wheel
       - run: python -m pip install -c constraints-release.txt policy-wheel/*.whl -e './hirara-core[dev]' -e './hiraracode[dev]' -e './hirarabrowser[dev]' -e './hirara-hub[dev,mcp]'
       - run: python -m playwright install --with-deps chromium
+      - name: Pinned Obscura release
+        run: |
+          curl -fsSL -o /tmp/obscura.tar.gz https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.8/obscura-x86_64-linux.tar.gz
+          echo "f651a7f478affbc386d2b1a64b8583893b7d81760fb00de7b1ce75a7f8c244ec  /tmp/obscura.tar.gz" | sha256sum -c -
+          mkdir -p /opt/obscura && tar -xzf /tmp/obscura.tar.gz -C /opt/obscura
+          echo "CBRO_OBSCURA_PATH=/opt/obscura/obscura" >> "$GITHUB_ENV"
       - run: docker pull python:3.12-slim
       - name: Real Docker, browser and MCP checks
         env:

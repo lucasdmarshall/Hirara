@@ -14,6 +14,10 @@ approvals.
 
 ## Migrating existing deployments
 
+- The browser tools default to Obscura (`CBRO_BROWSER=obscura`). Library users
+  need the `obscura` binary on PATH or `CBRO_OBSCURA_PATH`; set
+  `CBRO_BROWSER=chromium` to keep Chromium. An unknown `CBRO_BROWSER` value is now
+  an error instead of silently falling back.
 - Irreversible tools (`file_delete`, overwrites, non-GET `http_request`, writable
   `database_query`, `connector_call`, `request_replay`) now return
   `policy: approval_required` with an `approval_request_id`. Repeat the identical
@@ -96,17 +100,24 @@ are infrastructure failures, not user-program exit codes.
 
 ## Browser and rendering
 
-Chromium contexts stay offline. HTTP(S) requests are fulfilled through a
-size-capped HTTP transport that resolves, validates and pins each connection,
-including redirected and page-initiated requests. Browser service workers and
-WebSockets are blocked. Chromium's native network stack also uses a dead local
-proxy, with direct WebRTC UDP and QUIC disabled. Guarded operation currently
-requires Chromium; other browser engines fail closed. Environment forward proxies are not used for this
-transport because they would move DNS resolution outside its boundary.
+The browser tools use Obscura, a Rust headless browser, over CDP. Every HTTP(S)
+request the page makes is paused (`Fetch.requestPaused`) and fulfilled through
+a size-capped HTTP transport that resolves, validates and pins each connection,
+including redirected and page-initiated requests. A request that cannot be
+handled is aborted, never continued. `obscura serve` binds to loopback behind a
+dead local proxy, without `--allow-private-network`, `--stealth` or file access,
+and with proxy and Obscura egress variables stripped from its environment.
+Obscura implements neither service workers nor WebSockets. If interception
+cannot be installed, the page is not opened. Environment forward proxies are not
+used for the transport because they would move DNS resolution outside its
+boundary.
 
-The browser image installs Debian Chromium for the runtime user. A host browser
-can be selected using `CBRO_EXECUTABLE_PATH`; otherwise Playwright's bundled
-browser is used. Sessions are closed on eviction, idle expiry, and shutdown.
+`CBRO_BROWSER=chromium` keeps the previous engine: an offline Chromium context
+behind a dead proxy, with WebRTC UDP and QUIC disabled. It needs a Chromium
+binary (`CBRO_EXECUTABLE_PATH` or Playwright's). Firefox and WebKit fail closed.
+The browser image ships a pinned, checksum-verified Obscura release and no
+Chromium. Sessions are closed on eviction, idle expiry, and shutdown; each has
+its own browser context.
 HTML-to-PDF entry points share a closed resource policy: use supplied base64
 images; remote and arbitrary filesystem resources are refused.
 
@@ -119,7 +130,7 @@ because test filenames overlap across packages. Optional native tools include
 FFmpeg, Graphviz, eSpeak NG, zbar and Poppler.
 
 The `Tests` workflow covers every package, Python 3.11/3.13 compatibility, and
-real Docker, Chromium and MCP stdio integration. Both publishing workflows
+real Docker, Chromium, Obscura and MCP stdio integration. Both publishing workflows
 require it. `constraints-release.txt` pins tested boundary dependencies for CI
 and images; update pins together with these tests. Runtime libraries retain
 compatible dependency ranges.
@@ -131,7 +142,7 @@ pre-pulled and Chromium installed, then run:
 HIRARA_INTEGRATION=1 python -m pytest -q integration -o asyncio_mode=auto
 ```
 
-Use `CBRO_EXECUTABLE_PATH=/usr/bin/chromium` for a system browser. Integration
+Use `CBRO_EXECUTABLE_PATH=/usr/bin/chromium` for a system browser and put `obscura` on PATH (or set `CBRO_OBSCURA_PATH`) to include the Obscura test. Integration
 containers use unique owner labels and never target unrelated host workloads.
 `/health` is liveness plus backend diagnostics; authenticated `/ready` returns
 503 when no backend is healthy. Partial backend availability is reported as
