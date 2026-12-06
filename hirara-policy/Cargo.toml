@@ -1,0 +1,25 @@
+[package]
+name = "hirara-policy"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Hirara policy core: risk tiers, bound human approvals, taint tracking, secret DLP and a hash-chained audit log"
+
+[lib]
+name = "hirara_policy"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+python = ["dep:pyo3"]
+
+[dependencies]
+pyo3 = { version = "0.27", features = ["abi3-py311"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+
+[profile.release]
+strip = "debuginfo"

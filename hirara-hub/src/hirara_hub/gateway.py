@@ -14,6 +14,7 @@ from hirara_core.policy import tool_allowed
 import httpx
 
 from .config import HubConfig
+from .policy import Guard
 from .registry import TOOLS, services
 from hirara_core.local_connectors import discover, verify
 
@@ -21,9 +22,11 @@ log = logging.getLogger(__name__)
 
 
 class Gateway:
-    def __init__(self, config: HubConfig, client: httpx.AsyncClient | None = None) -> None:
+    def __init__(self, config: HubConfig, client: httpx.AsyncClient | None = None,
+                 guard: Guard | None = None) -> None:
         self.config = config
         self._client = client  # injected in tests; else made per-call
+        self.guard = guard if guard is not None else Guard()
 
     def _aclient(self, timeout: float, *, local: bool = False) -> tuple[httpx.AsyncClient, bool]:
         """Return (client, should_close)."""
@@ -126,10 +129,11 @@ class Gateway:
         return {"status": "ok" if up == len(status) else "degraded",
                 "version": "0.6.0", "auth": "enabled" if self.config.auth_enabled else "disabled",
                 "services": status, "services_up": up, "services_total": len(status),
-                "ready": up > 0}
+                "policy": self.guard.status(),
+                "ready": up > 0 and self.guard.status()["ready"]}
 
-    async def call(self, name: str, arguments: dict) -> dict:
-        """Forward a tool call to its backend and return the backend's JSON.
+    async def call(self, name: str, arguments: dict, session: str = "default") -> dict:
+        """Run a tool call through the policy guard, then its backend.
 
         A missing tool or an unreachable backend comes back as an error body
         (not an exception), so the caller — an agent loop — gets something to
@@ -137,6 +141,12 @@ class Gateway:
         """
         if not tool_allowed(name):
             return {"error": f"tool '{name}' disabled by HIRARA_ALLOWED_TOOLS", "tool": name}
+        if name not in TOOLS:
+            return {"error": f"unknown tool: {name}", "tool": name}
+        return await self.guard.call(session, name, arguments or {}, self._forward)
+
+    async def _forward(self, name: str, arguments: dict) -> dict:
+        """Send one call to its backend. Only the guard calls this directly."""
         route = TOOLS.get(name)
         if route is None:
             return {"error": f"unknown tool: {name}", "tool": name}

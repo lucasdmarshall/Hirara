@@ -74,14 +74,24 @@ async def ready():
     return JSONResponse(result, status_code=200 if result["ready"] else 503)
 
 
+def _session(value: str | None) -> str:
+    # Chosen by the client harness, not the model. Bounded and printable.
+    value = (value or "default").strip()
+    if not value or len(value) > 128 or not value.isprintable():
+        raise HTTPException(status_code=422, detail="invalid X-Hirara-Session")
+    return value
+
+
 @app.post("/call", dependencies=[Depends(require_auth)])
-async def call(request: CallRequest, authorization: str | None = Header(default=None)) -> dict:
+async def call(request: CallRequest, authorization: str | None = Header(default=None),
+               x_hirara_session: str | None = Header(default=None)) -> dict:
+    session = _session(x_hirara_session)
     route = TOOLS.get(request.name)
     local = _gateway._local_connector() if route and route.service == "hiraraconnectors" else None
     if local and not _config.auth_enabled:
         if not hmac.compare_digest((authorization or "").encode(), f"Bearer {local.token}".encode()):
             raise HTTPException(status_code=401, detail="local connector authentication required; use the Hirara SDK or MCP stdio")
-    return await _gateway.call(request.name, request.arguments)
+    return await _gateway.call(request.name, request.arguments, session)
 
 
 @app.post("/connectors/local-proof")

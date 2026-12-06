@@ -52,7 +52,7 @@ async def test_mcp_uses_native_schemas_and_explicit_error_flag(monkeypatch):
             return {'tools': [{'name': 'execute_code', 'description': 'Run code',
                      'input_schema': {'type': 'object', 'properties': {'code': {'type': 'string'}},
                                       'required': ['code'], 'additionalProperties': False}}]}
-        async def call(self, name, args):
+        async def call(self, name, args, session=None):
             return {'error': 'test failure', 'received': args}
     monkeypatch.setattr(mcp, '_gateway', Backend())
     listed = await mcp.list_tools()
@@ -104,6 +104,8 @@ def test_connector_mcp_attribution_is_instruction_not_endorsement():
 async def test_auto_discovery_does_not_send_credentials_or_arguments_to_a_fake_runtime(monkeypatch, tmp_path):
     import json
     monkeypatch.setenv('HIRARA_CONNECTOR_LOCAL_DIR', str(tmp_path))
+    # Exercise the connector identity check itself, not the approval gate before it.
+    monkeypatch.setenv('HIRARA_POLICY', 'audit')
     for name in ('HIRARA_CONNECTOR_TOKEN', 'HIRARA_CONNECTOR_TOKEN_FILE', 'HUB_HIRARACONNECTORS_URL'):
         monkeypatch.delenv(name, raising=False)
     tmp_path.chmod(0o700)

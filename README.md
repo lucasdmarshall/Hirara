@@ -130,6 +130,18 @@ HTML rendering rejects external resources. Conversation URL provenance applies
 specifically to `web_fetch`. See [security boundaries and migration notes](SECURITY.md)
 for tool permissions, private-network opt-ins, authentication, and executor isolation.
 
+## Agent safety
+
+Every call through the hub passes a **Rust policy gate** ([`hirara-policy/`](hirara-policy/)).
+Irreversible actions (delete, overwrite, HTTP writes, SQL writes, external MCP
+calls) need a person's approval, and that approval is bound to the exact call
+and works once. Once a session has read untrusted content, every write or
+send needs approval too, so prompt injection cannot turn a web page into an
+action. Secrets are redacted from results and refused in outbound arguments.
+Each decision is appended to a hash-chained audit log. **22/22** red-team
+attacks are blocked in the test suite. See [SAFETY.md](SAFETY.md) for the threat model,
+evidence and limitations.
+
 ## Usage
 
 Hirara is **self-hosted**: you run the backend once — on a machine *you* control —

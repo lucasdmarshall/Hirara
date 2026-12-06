@@ -5,7 +5,20 @@ per-user credentials. A bearer token authorizes the configured toolset, so do
 not give the same deployment to mutually untrusted users. Browser sessions,
 HTTP history, jobs, and agent memory belong to that operator.
 
+## Policy gate
+
+Hub calls are gated by the Rust policy engine described in [SAFETY.md](SAFETY.md).
+The hub image builds it in. Without it, the hub refuses every call unless
+`HIRARA_POLICY=off`. Set `HG_HUMAN_TOKEN` so that only people can answer
+approvals.
+
 ## Migrating existing deployments
+
+- Irreversible tools (`file_delete`, overwrites, non-GET `http_request`, writable
+  `database_query`, `connector_call`, `request_replay`) now return
+  `policy: approval_required` with an `approval_request_id`. Repeat the identical
+  call with `"_approval": "<id>"` after a person approves. `HIRARA_POLICY=audit`
+  restores the old behaviour while still logging decisions.
 
 - HTTP and browser private destinations are now disabled in local mode as well
   as container mode. Trusted intranet work requires `CHTTP_ALLOW_PRIVATE_IPS=true`,

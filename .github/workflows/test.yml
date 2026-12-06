@@ -23,8 +23,28 @@ jobs:
           name: hirara-native-linux
           path: native-dist/*.whl
           if-no-files-found: error
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --manifest-path hirara-policy/Cargo.toml --check
+      - run: cargo clippy --manifest-path hirara-policy/Cargo.toml --locked --all-targets --features python -- -D warnings
+      - run: cargo test --manifest-path hirara-policy/Cargo.toml --locked
+      - run: python -m pip install 'maturin>=1.7,<2'
+      - run: maturin build --release --locked --manifest-path hirara-policy/Cargo.toml --out policy-dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hirara-policy-linux
+          path: policy-dist/*.whl
+          if-no-files-found: error
   unit:
-    needs: native-wheel
+    needs: [native-wheel, policy]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,6 +66,12 @@ jobs:
       - name: Install Rust tool implementations
         if: contains(fromJSON('[".", "hirarafs", "hirarautil", "hiraradb", "hirara"]'), matrix.package)
         run: python -m pip install native-wheel/*.whl 'pypdfium2>=4'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hirara-policy-linux
+          path: policy-wheel
+      - name: Install the policy engine
+        run: python -m pip install policy-wheel/*.whl
       - name: Native test dependencies
         run: sudo apt-get update && sudo apt-get install -y ffmpeg graphviz espeak-ng libzbar0 libsndfile1 poppler-utils
       - name: Install package and shared test dependencies
@@ -62,7 +88,7 @@ jobs:
         working-directory: ${{ matrix.package }}
         run: python -m pytest -q -o asyncio_default_fixture_loop_scope=function
   compatibility:
-    needs: native-wheel
+    needs: [native-wheel, policy]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -76,20 +102,29 @@ jobs:
         with:
           name: hirara-native-linux
           path: native-wheel
-      - run: python -m pip install native-wheel/*.whl 'pypdfium2>=4'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hirara-policy-linux
+          path: policy-wheel
+      - run: python -m pip install native-wheel/*.whl policy-wheel/*.whl 'pypdfium2>=4'
       - run: python scripts/install_dev.py --sdk --skip-native
       - run: |
           for package in hirara-core hirara-hub hirara; do
             (cd "$package" && python -m pytest -q -o asyncio_default_fixture_loop_scope=function)
           done
   integration:
+    needs: policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -c constraints-release.txt -e './hirara-core[dev]' -e './hiraracode[dev]' -e './hirarabrowser[dev]' -e './hirara-hub[dev,mcp]'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hirara-policy-linux
+          path: policy-wheel
+      - run: python -m pip install -c constraints-release.txt policy-wheel/*.whl -e './hirara-core[dev]' -e './hiraracode[dev]' -e './hirarabrowser[dev]' -e './hirara-hub[dev,mcp]'
       - run: python -m playwright install --with-deps chromium
       - run: docker pull python:3.12-slim
       - name: Real Docker, browser and MCP checks
@@ -145,6 +180,7 @@ jobs:
         run: python -m pytest -q integration/test_native_mcp.py -o asyncio_mode=auto
 
   connectors:
+    needs: policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -158,7 +194,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -c constraints-release.txt -e './hirara-core[dev]' -e './hirara-hub[mcp]' -e './hirara'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hirara-policy-linux
+          path: policy-wheel
+      - run: python -m pip install -c constraints-release.txt policy-wheel/*.whl -e './hirara-core[dev]' -e './hirara-hub[mcp]' -e './hirara'
       - name: Rust connectors over the MCP hub
         env:
           HIRARA_CONNECTOR_INTEGRATION: '1'

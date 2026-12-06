@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "hirara-policy"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Rust policy core for the Hirara hub: risk tiers, bound human approvals, taint, DLP and audit"
+license = "Apache-2.0"
+authors = [{ name = "Lucas D Marshall (Kaung Myat San)" }]
+
+[tool.maturin]
+features = ["python"]
+module-name = "hirara_policy"

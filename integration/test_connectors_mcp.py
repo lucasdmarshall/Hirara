@@ -27,7 +27,10 @@ async def test_rust_connector_through_hub_mcp(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     token = (tmp_path / "secrets/hub-token").read_text()
-    env = dict(os.environ, HCONNECT_CLIENTS_FILE=str(tmp_path / "secrets/clients.json"),
+    # Declared read-only so the call passes the hub approval gate and reaches the connector.
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps({"connector_readonly": ["not-owned:read"]}))
+    env = dict(os.environ, HIRARA_POLICY_FILE=str(policy), HCONNECT_CLIENTS_FILE=str(tmp_path / "secrets/clients.json"),
                HCONNECT_ADMIN_TOKEN_FILE=str(tmp_path / "secrets/admin-token"),
                HCONNECT_KEY_FILE=str(tmp_path / "secrets/vault-key"),
                HCONNECT_STORE_DIR=str(tmp_path / "vault"), HCONNECT_BIND=f"127.0.0.1:{port}",
