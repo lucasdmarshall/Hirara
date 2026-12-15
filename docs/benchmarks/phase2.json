@@ -1,0 +1,59 @@
+{
+  "note": "Median, envelope included. rust_over_python above 1 is a Rust win.",
+  "cases": [
+    {
+      "name": "file_search_400_files",
+      "python_ns": 6919392,
+      "rust_ns": 878391,
+      "rust_over_python": 7.877
+    },
+    {
+      "name": "file_list_recursive",
+      "python_ns": 13396934,
+      "rust_ns": 1609663,
+      "rust_over_python": 8.323
+    },
+    {
+      "name": "schema_validate_4000",
+      "python_ns": 95953379,
+      "rust_ns": 5408340,
+      "rust_over_python": 17.742
+    },
+    {
+      "name": "application_logs_160k_lines",
+      "python_ns": 103435174,
+      "rust_ns": 45332286,
+      "rust_over_python": 2.282
+    },
+    {
+      "name": "file_read_1mb_python",
+      "python_ns": 271763,
+      "rust_ns": null,
+      "rust_over_python": null
+    },
+    {
+      "name": "time_now_python",
+      "python_ns": 19049,
+      "rust_ns": null,
+      "rust_over_python": null
+    },
+    {
+      "name": "date_calc_python",
+      "python_ns": 18080,
+      "rust_ns": null,
+      "rust_over_python": null
+    },
+    {
+      "name": "sqlite_20k_python",
+      "python_ns": 957792,
+      "rust_ns": null,
+      "rust_over_python": null
+    },
+    {
+      "name": "archive_list_2000_python",
+      "python_ns": 12460000,
+      "rust_ns": null,
+      "rust_over_python": null
+    }
+  ]
+}

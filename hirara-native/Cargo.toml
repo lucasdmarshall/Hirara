@@ -17,7 +17,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cap-std = "3"
 rustix = { version = "1", features = ["fs"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 jmespath = { version = "0.5", features = ["sync"] }
+jsonschema = { version = "0.33", default-features = false }
+regex = "1"
 roxmltree = "0.21"
 url = "2"
 sqlparser = "0.59"

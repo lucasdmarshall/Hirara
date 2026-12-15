@@ -9,6 +9,7 @@ of running unbounded.
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -16,6 +17,75 @@ from pathlib import Path
 
 from .config import FsConfig
 from .paths import PathError, parse_roots, resolve_existing_dir, resolve_existing_file, under_root
+
+# Python `re` features the Rust regex crate does not implement the same way.
+_RUST_UNSAFE = re.compile(r"\(\?(?:[=!<]|P=|#|\()|\\[1-9]|\\Z|\\g<")
+
+
+def _rust_regex_ok(pattern: str, *, regex: bool) -> bool:
+    return not regex or _RUST_UNSAFE.search(pattern) is None
+
+
+def _native_run(action: str, payload: dict) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        result = json.loads(run(json.dumps({"action": action, **payload}, ensure_ascii=False)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
+def _search_request(pattern, path, glob, regex, case_sensitive, context, max_results,
+                    include_hidden, config: FsConfig) -> dict | None:
+    if glob and ("[" in glob or "]" in glob):
+        return None
+    if not _rust_regex_ok(pattern, regex=regex):
+        return None
+    roots = [str(root) for root in parse_roots(config)]
+    target = (path or "").strip()
+    if target and Path(target).expanduser().is_file():
+        files = [resolve_existing_file(target, config=config)]
+        base = files[0].parent
+        file_args = [str(p) for p in files]
+    else:
+        base = resolve_existing_dir(target or None, config=config)
+        file_args = None
+    return {
+        "pattern": pattern,
+        "base": str(base),
+        "base_display": str(base),
+        "files": file_args,
+        "roots": roots,
+        "glob": glob,
+        "regex": regex,
+        "case_sensitive": case_sensitive,
+        "context": context,
+        "max_results": max_results,
+        "include_hidden": include_hidden,
+        "max_files": config.max_search_files,
+        "max_file_bytes": config.max_search_file_bytes,
+    }
+
+
+def _list_request(path, pattern, recursive, include_hidden, max_entries, config: FsConfig) -> dict | None:
+    if pattern and ("[" in pattern or "]" in pattern):
+        return None
+    base = resolve_existing_dir(path, config=config)
+    return {
+        "base": str(base),
+        "base_display": str(base),
+        "roots": [str(root) for root in parse_roots(config)],
+        "pattern": pattern,
+        "recursive": recursive,
+        "include_hidden": include_hidden,
+        "max_entries": max_entries,
+    }
+
 
 SKIP_DIRS = frozenset({
     ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv",
@@ -70,6 +140,14 @@ def file_list(path: str | None, *, pattern: str | None = None, recursive: bool =
               include_hidden: bool = False, max_entries: int = 500,
               config: FsConfig) -> dict:
     try:
+        native_req = _list_request(path, pattern, recursive, include_hidden, max_entries, config)
+    except PathError as exc:
+        raise SearchError(str(exc)) from exc
+    if native_req is not None:
+        native = _native_run("file_list", native_req)
+        if native is not None:
+            return native
+    try:
         base = resolve_existing_dir(path, config=config)
     except PathError as exc:
         raise SearchError(str(exc)) from exc
@@ -115,6 +193,18 @@ def file_search(pattern: str, *, path: str | None = None, glob: str | None = Non
                 regex: bool = True, case_sensitive: bool = False, context: int = 0,
                 max_results: int = 200, include_hidden: bool = False,
                 config: FsConfig) -> dict:
+    if pattern and _rust_regex_ok(pattern, regex=regex):
+        try:
+            request = _search_request(
+                pattern, path, glob, regex, case_sensitive, context, max_results,
+                include_hidden, config,
+            )
+        except PathError as exc:
+            raise SearchError(str(exc)) from exc
+        if request is not None:
+            native = _native_run("file_search", request)
+            if native is not None:
+                return native
     if not pattern:
         raise SearchError("pattern is required")
     flags = 0 if case_sensitive else re.IGNORECASE

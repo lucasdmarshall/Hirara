@@ -36,8 +36,34 @@ def _pointer(parts) -> str:
     return "/" + "/".join(str(p).replace("~", "~0").replace("/", "~1") for p in parts) if parts else ""
 
 
+def _native_valid(instance, schema, *, check_formats: bool, max_chars: int) -> dict | None:
+    """Use Rust only for a valid document. Invalid results stay on Python so the
+    error text stays the reference implementation's."""
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        raw = run(json.dumps({
+            "action": "schema_validate",
+            "instance": instance,
+            "schema": schema,
+            "check_formats": check_formats,
+            "max_chars": max_chars,
+        }, ensure_ascii=False, allow_nan=False))
+        result = json.loads(raw)
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if result.get("valid") is True and not result.get("error") and not result.get("fallback"):
+        return {k: result[k] for k in ("valid", "error_count", "errors", "draft", "text", "error")}
+    return None
+
+
 def schema_validate(instance, schema, *, check_formats: bool = True,
                     max_errors: int = MAX_ERRORS, max_chars: int = 2_000_000) -> dict:
+    native = _native_valid(instance, schema, check_formats=check_formats, max_chars=max_chars)
+    if native is not None:
+        return native
     if schema is None:
         raise SchemaError("schema is required")
     data = _load(instance, "instance", max_chars)

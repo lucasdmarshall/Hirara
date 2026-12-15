@@ -177,6 +177,15 @@ on Python. Numbers are in [the codec benchmark](benchmarks/codec-phase1.json).
 Switching the rest on is a one-line change in `hirarautil` once a borrowed
 buffer beats those C libraries.
 
+## Search, listing, logs, and schema
+
+When `hirara-native` is installed, `file_search` and `file_list` walk in Rust
+after Python has resolved the root. `application_logs` scans in Rust after
+Python has resolved the log path. `schema_validate` uses Rust for a document
+that validates. Invalid documents, `$ref` schemas, and Python-only regexes
+stay on the Python implementation so the error text does not change.
+Measurements are in [the phase 2 benchmark](benchmarks/phase2.json).
+
 ## Verification
 
 ```sh

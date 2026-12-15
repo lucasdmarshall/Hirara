@@ -2,11 +2,40 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import OpsConfig
+
+_RUST_UNSAFE = re.compile(r"\(\?(?:[=!<]|P=|#|\()|\\[1-9]|\\Z|\\g<")
+
+
+def _native_log_scan(resolved: Path, *, lines: int, from_end: bool, pattern: str | None,
+                     level: str | None, max_bytes: int) -> dict | None:
+    if pattern and _RUST_UNSAFE.search(pattern):
+        return None
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        result = json.loads(run(json.dumps({
+            "action": "log_scan",
+            "resolved_path": str(resolved),
+            "lines": lines,
+            "from_end": from_end,
+            "pattern": pattern,
+            "level": level,
+            "max_bytes": max_bytes,
+        })))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback") or "lines" not in result:
+        return None
+    return result
+
 
 _LEVEL_RE = re.compile(
     r"\b(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b",
@@ -274,6 +303,27 @@ def application_logs(
                 pattern=pattern,
                 error=f"invalid pattern: {exc}",
             )
+
+    native = _native_log_scan(
+        resolved, lines=n, from_end=from_end, pattern=pattern if pattern else None,
+        level=want_level, max_bytes=cap,
+    )
+    if native is not None:
+        return LogsResult(
+            source=src_name,
+            path=requested_path or raw_path,
+            resolved_path=str(resolved),
+            lines=[LogLine(line_number=item["line_number"], text=item["text"], level=item["level"])
+                   for item in native["lines"]],
+            line_count=native["line_count"],
+            total_lines_scanned=native["total_lines_scanned"],
+            from_end=from_end,
+            pattern=pattern,
+            level=want_level,
+            truncated=native["truncated"],
+            bytes_read=native["bytes_read"],
+            file_size=native["file_size"],
+        )
 
     try:
         if from_end:

@@ -130,29 +130,64 @@ the live tool still uses the Python JWT code, so callers see the same errors.
 | `memory`, `ask_human`, `schedule`, `wait_until` | `hiraraagent` | Python | Low | Waiting and a store. | Leave. |
 | Hub gateway | `hirara-hub` | Python | Low | Forwarding. | Leave. The gate is already Rust. |
 
-## Remaining phases
+## Phase 2 and 3, measured
 
-1. **Phase 2 — CPU that is still Python, with parity tests.** `schema_validate`
-   (accept that message text changes; lock paths, draft, and `valid`).
-   `file_search` / `file_list` / archives under the same root rules as
-   `file_copy`, with an explicit error for Python-only regex features.
-   `application_logs` the same way. `time_now` / `date_calc` only if the DST
-   tests stay green.
-2. **Phase 3 — data and SQLite.** `data_profile` against the NumPy numbers.
-   SQLite `database_query` / `database_schema` on `rusqlite` with the current
-   allowlist. `response_compare` and the inspect tools if a profile says so.
-3. **Phase 4 — parsers, not engines.** Office and email if the markdown
-   matches. `image_compare` if the boxes match. The SSRF guard moved into Rust
-   only with the existing resolve-then-pin and redirect tests, and only so
-   there is one implementation. Do not rewrite `web_fetch` extraction.
-4. **Do not port for speed.** Whisper, OCR, trafilatura, FFmpeg, Docker,
-   matplotlib, Graphviz, reportlab, xhtml2pdf, pypdf, zbar, eSpeak. The time
-   is in the model, the binary, or the layout engine. Replacing it changes
-   the output.
+Switched on only where the whole call, envelope included, was clearly faster.
+Numbers are in [phase2.json](benchmarks/phase2.json). Python path resolution
+and root checks still run first for files and logs; Rust does the walk or the
+scan. `schema_validate` uses Rust only when the document is valid. An invalid
+document, a schema with `$ref` / `unevaluated*` / `dynamicRef`, or a regex with
+lookahead, lookbehind, or backreferences stays on Python, so those error
+strings and match positions do not change.
+
+| Case | Python | Rust | Ratio |
+|---|---:|---:|---:|
+| `file_search`, 400 files | 6.92 ms | 0.88 ms | **7.9×** |
+| `file_list` recursive, same tree | 13.40 ms | 1.61 ms | **8.3×** |
+| `schema_validate`, 4000 objects, valid | 96.0 ms | 5.41 ms | **17.7×** |
+| `application_logs`, ~2 MB window, pattern | 103 ms | 45.3 ms | **2.3×** |
+| `file_read`, 1 MB | 0.27 ms | — | left on Python |
+| `time_now` | 0.02 ms | — | left on Python |
+| `date_calc` | 0.02 ms | — | left on Python |
+| SQLite `SELECT`, 20k rows | 0.96 ms | — | left on Python |
+| `archive_list`, 2000 zip entries | 12.5 ms | — | left on Python |
+
+`file_read`, `file_write`, and `file_edit` are one file and a couple of
+syscalls. 0.27 ms for a 1 MB read is already the disk. A second implementation
+of the root gate is not worth that.
+
+`time_now` and `date_calc` are 0.02 ms. They stay on `zoneinfo`. The DST tests
+were not reimplemented in Rust, because there is no speed to gain.
+
+SQLite through the stdlib is already the C library. 20k rows came back in
+0.96 ms, and `rusqlite` would still have to build the same JSON rows. The
+statement allowlist stays in Python.
+
+`archive_list` is 12.5 ms for 2000 entries because `zipfile` is C. Extract
+spends its time on the zip-slip, link, and size checks. Those stay on the
+Python implementation that the archive tests already pin down.
+
+`data_profile` was not ported. Quantiles come from a reservoir filled by
+CPython's `random.Random`, seeded by the column name. A Rust port would change
+those numbers unless it reproduced that generator. The rest of the profile is
+NumPy.
+
+Patterns the Rust regex crate does not match the same way as Python `re`
+(`(?=`, `(?!`, `(?<=`, `(?<!`, `\1`, `\Z`, named backreferences) are detected
+and run on Python. Character-class globs (`[seq]`) also stay on Python.
+`fnmatch` of `*` and `?` is done in Rust.
+
+## Remaining
+
+Office and email readers, `image_compare`, and a single Rust SSRF guard, only
+with parity tests. Do not port Whisper, OCR, trafilatura, FFmpeg, audio DSP,
+Docker, matplotlib, Graphviz, reportlab, xhtml2pdf, pypdf, zbar, or eSpeak
+for speed.
 
 ## How to re-measure
 
 ```sh
+python scripts/bench_phase2.py
 python scripts/bench_codec.py
 cargo test --manifest-path hirara-native/Cargo.toml --locked
 python scripts/test_all.py

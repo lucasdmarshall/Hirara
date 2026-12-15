@@ -5,8 +5,11 @@ mod documents;
 mod external;
 mod files;
 mod json_query;
+mod logs_scan;
 mod math;
 mod research;
+mod schema_check;
+mod tree_scan;
 
 use pyo3::prelude::*;
 use serde_json::{Value, json};
@@ -21,6 +24,9 @@ fn dispatch(request: Value) -> Result<Value, String> {
         "external_request" => external::request(&request),
         "external_parse" => external::parse(&request),
         "decode" | "hash" | "jwt_inspect" | "jwt_decode" => codec::run(action, &request),
+        "schema_validate" => schema_check::run(&request),
+        "file_search" | "file_list" => tree_scan::run(action, &request),
+        "log_scan" => logs_scan::run(&request),
         "symbolic_math" => math::run(&request),
         "document_index" | "document_search" | "document_remove" | "document_close" => {
             documents::run(action, &request)
