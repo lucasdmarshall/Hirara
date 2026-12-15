@@ -1,4 +1,5 @@
 //! Tool logic only. Python owns tool permissions, transports and shared HTTP egress.
+mod codec;
 mod database;
 mod documents;
 mod external;
@@ -19,6 +20,7 @@ fn dispatch(request: Value) -> Result<Value, String> {
         "research_parse" => research::parse(&request),
         "external_request" => external::request(&request),
         "external_parse" => external::parse(&request),
+        "decode" | "hash" | "jwt_inspect" | "jwt_decode" => codec::run(action, &request),
         "symbolic_math" => math::run(&request),
         "document_index" | "document_search" | "document_remove" | "document_close" => {
             documents::run(action, &request)
@@ -45,6 +47,30 @@ pub(crate) fn number(value: &Value, key: &str, default: u64) -> Result<u64, Stri
     }
 }
 
+/// Tool entry that keeps the bulk string out of the JSON document.
+/// `options` is a small JSON object (algorithms, format, limits).
+#[pyfunction]
+fn codec_call(
+    py: Python<'_>,
+    action: String,
+    payload: String,
+    options: String,
+) -> PyResult<String> {
+    let response = py.detach(|| {
+        let mut request: Value = serde_json::from_str(&options).unwrap_or_else(|_| json!({}));
+        if let Some(map) = request.as_object_mut() {
+            map.insert("input".into(), Value::String(payload));
+        } else {
+            return json!({"error": "codec options must be a JSON object"}).to_string();
+        }
+        match codec::run(&action, &request) {
+            Ok(value) => value.to_string(),
+            Err(error) => json!({"error": error}).to_string(),
+        }
+    });
+    Ok(response)
+}
+
 #[pyfunction]
 fn run(py: Python<'_>, request: String) -> PyResult<String> {
     // Native code never calls Python while detached. Each request is independent.
@@ -63,6 +89,7 @@ fn run(py: Python<'_>, request: String) -> PyResult<String> {
 #[pymodule]
 fn hirara_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(run, module)?)?;
+    module.add_function(wrap_pyfunction!(codec_call, module)?)?;
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }

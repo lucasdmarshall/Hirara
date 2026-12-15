@@ -27,6 +27,30 @@ from .timecalc import TimeError, date_calc as run_date_calc, time_now as run_tim
 log = logging.getLogger(__name__)
 
 
+def _native_installed() -> bool:
+    """Pure-Python installs keep working; the wheel replaces these four tools."""
+    try:
+        import hirara_native  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+async def _codec(action: str, payload: str, **options) -> dict:
+    """Rust codecs. The bulk string stays out of the JSON document."""
+    import json
+
+    from hirara_native import codec_call
+
+    raw = await __import__("asyncio").to_thread(
+        codec_call,
+        action,
+        payload,
+        json.dumps({key: value for key, value in options.items() if value is not None}),
+    )
+    return json.loads(raw)
+
+
 SYMBOLIC_MATH_SCHEMA = {'name': 'symbolic_math',
  'description': 'Bounded Rust symbolic math: simplify, differentiate (order 1..3), evaluate with '
                 'variable bindings, or solve one-variable linear/quadratic equations over the '
@@ -401,6 +425,19 @@ class Toolset:
     ) -> dict:
         import asyncio
 
+        # HTML entity decoding is pure Python. The other formats already call
+        # C (binascii, unicode-escape) and lose to that once the envelope is built.
+        if _native_installed() and (format or "auto").strip().lower() == "html":
+            result = await _codec(
+                "decode",
+                input,
+                format=format,
+                max_input_chars=self.config.max_input_chars,
+                max_output_bytes=self.config.max_output_bytes,
+            )
+            if set(result) == {"error"}:
+                return _decode_envelope(input=input, format=format, error=result["error"])
+            return result
         try:
             result = await asyncio.to_thread(
                 run_decode,
@@ -430,6 +467,8 @@ class Toolset:
     ) -> dict:
         import asyncio
 
+        # hashlib is OpenSSL. codec_call was slower on a 1 MB sha256 (see
+        # docs/benchmarks/codec-phase1.json), so the tool stays on Python.
         try:
             result = await asyncio.to_thread(
                 hash_input,

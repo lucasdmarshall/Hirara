@@ -162,6 +162,21 @@ Schema inspection returns current-schema tables/views, columns, primary keys and
 optional indexes/foreign keys. Network `include_sql=true` currently returns
 `sql: null`; SQLite keeps returning CREATE SQL. Index details are provider-specific.
 
+## Utility codecs
+
+`decode`, `hash`, `jwt_inspect` and `jwt_decode` have Rust implementations in
+`hirara-native` (`codec_call` / `run`). They match the Python envelopes,
+including the base64 padding rules, HTML5 unescape, and HMAC verification.
+The pure-Python functions remain the fallback when the wheel is not installed.
+
+On this machine the CPython C codecs (OpenSSL hashlib, `binascii`, the
+`unicode-escape` codec) are faster than the Rust path once the result envelope
+is built. The tool therefore calls Rust only for `decode` with `format=html`,
+which is pure Python today and about 2.5× faster in Rust. The other three stay
+on Python. Numbers are in [the codec benchmark](benchmarks/codec-phase1.json).
+Switching the rest on is a one-line change in `hirarautil` once a borrowed
+buffer beats those C libraries.
+
 ## Verification
 
 ```sh

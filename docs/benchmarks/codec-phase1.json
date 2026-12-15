@@ -1,0 +1,83 @@
+{
+  "note": "Median of a warm process on one x86_64 core. Rust times call codec_call (bulk string passed directly, small options JSON). python_ns is the Python function. rust_over_python is python_ns/rust_ns, so above 1.0 is a Rust win. The tool enables Rust only for decode format=html; the other rows are measured and left on Python because the C codecs are faster.",
+  "native": true,
+  "cases": [
+    {
+      "name": "hash_sha256_32",
+      "input_bytes": 32,
+      "python_ns": 3426,
+      "rust_ns": 5066,
+      "rust_over_python": 0.676
+    },
+    {
+      "name": "decode_base64_32",
+      "input_bytes": 32,
+      "python_ns": 3211,
+      "rust_ns": 4390,
+      "rust_over_python": 0.731
+    },
+    {
+      "name": "hash_sha256_1024",
+      "input_bytes": 1024,
+      "python_ns": 4308,
+      "rust_ns": 7094,
+      "rust_over_python": 0.607
+    },
+    {
+      "name": "decode_base64_1024",
+      "input_bytes": 1024,
+      "python_ns": 6585,
+      "rust_ns": 11442,
+      "rust_over_python": 0.576
+    },
+    {
+      "name": "hash_sha256_100000",
+      "input_bytes": 100000,
+      "python_ns": 72047,
+      "rust_ns": 89393,
+      "rust_over_python": 0.806
+    },
+    {
+      "name": "decode_base64_100000",
+      "input_bytes": 100000,
+      "python_ns": 340534,
+      "rust_ns": 615934,
+      "rust_over_python": 0.553
+    },
+    {
+      "name": "hash_sha256_1000000",
+      "input_bytes": 1000000,
+      "python_ns": 695682,
+      "rust_ns": 1528699,
+      "rust_over_python": 0.455
+    },
+    {
+      "name": "decode_base64_1000000",
+      "input_bytes": 1000000,
+      "python_ns": 3342282,
+      "rust_ns": 6607023,
+      "rust_over_python": 0.506
+    },
+    {
+      "name": "decode_html_entities",
+      "input_bytes": 360000,
+      "python_ns": 29797814,
+      "rust_ns": 11917510,
+      "rust_over_python": 2.5
+    },
+    {
+      "name": "decode_unicode_escape",
+      "input_bytes": 400000,
+      "python_ns": 364208,
+      "rust_ns": 1289128,
+      "rust_over_python": 0.283
+    },
+    {
+      "name": "jwt_inspect",
+      "input_bytes": 84,
+      "python_ns": 7223,
+      "rust_ns": 7008,
+      "rust_over_python": 1.031
+    }
+  ]
+}
