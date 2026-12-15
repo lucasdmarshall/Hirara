@@ -1,0 +1,24 @@
+{
+  "note": "Release build. rust_over_python above 1 is a Rust win. file_read is the Rust default even though the JSON envelope is slower than a direct Python read.",
+  "cases": [
+    {
+      "name": "file_search_lookahead_200_files",
+      "python_ns": 35000000,
+      "rust_ns": 23490000,
+      "rust_over_python": 1.49
+    },
+    {
+      "name": "file_read_600kb_rust",
+      "python_ns": null,
+      "rust_ns": 3700000,
+      "rust_over_python": null,
+      "note": "A direct Python read of 1 MB was 0.27 ms. This Rust path puts the bytes in a JSON envelope, so it is slower and is still the default."
+    },
+    {
+      "name": "check_ip",
+      "python_ns": null,
+      "rust_ns": 11000,
+      "rust_over_python": null
+    }
+  ]
+}

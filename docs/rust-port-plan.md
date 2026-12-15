@@ -4,9 +4,10 @@ Hirara already runs the policy gate, the Obscura browser, the connector service,
 and several tools in Rust. This note is the inventory of everything else, what
 a Rust port would actually buy, and what phase 1 changed.
 
-A port is worth doing when the tool spends time in Python rather than in a C
-library, a model, or the network. A Rust wrapper around that library does not
-make the tool faster, and a different library usually changes the output.
+Rust is the implementation. Python is the wheel-less fallback and the SDK.
+A tool stays in Python only when no maintained crate can do the job without
+changing the result in a way the tests cannot accept. Those cases are listed
+at the end.
 
 The optional-native rule stays: `pip install hirara` without the native extra
 keeps working. Docker images already install the wheel. Missing native support
@@ -172,17 +173,42 @@ CPython's `random.Random`, seeded by the column name. A Rust port would change
 those numbers unless it reproduced that generator. The rest of the profile is
 NumPy.
 
-Patterns the Rust regex crate does not match the same way as Python `re`
-(`(?=`, `(?!`, `(?<=`, `(?<!`, `\1`, `\Z`, named backreferences) are detected
-and run on Python. Character-class globs (`[seq]`) also stay on Python.
-`fnmatch` of `*` and `?` is done in Rust.
+Lookaround, backreferences, and `[seq]` globs now run in Rust. See the
+crate table below. The phase 2 paragraph above is the measurement from before
+that switch.
 
-## Remaining
+## Rust-first choices
 
-Office and email readers, `image_compare`, and a single Rust SSRF guard, only
-with parity tests. Do not port Whisper, OCR, trafilatura, FFmpeg, audio DSP,
-Docker, matplotlib, Graphviz, reportlab, xhtml2pdf, pypdf, zbar, or eSpeak
-for speed.
+| Tool | Crate | Why |
+|---|---|---|
+| `file_search`, `file_list`, `application_logs` patterns with lookaround or backreferences | `fancy-regex` 0.14 | The `regex` crate refuses those patterns. `fancy-regex` runs them in Rust. A 200-file lookahead search was 23.5 ms versus 35.0 ms in Python. |
+| Character-class globs | in-tree `fnmatch` | `*`, `?`, and `[seq]` / `[!seq]` stay off Python's `fnmatch`. |
+| `schema_validate`, including `$ref` | `jsonschema` 0.33 | Local `$ref` is validated in Rust. An invalid document still uses Python so the error text stays the reference wording. `unevaluatedProperties` and `unevaluatedItems` stay on Python; the two crates disagree there. |
+| SSRF `check_ip` | std `IpAddr` | Same accept/reject as CPython's `ipaddress`, including v4-mapped, 6to4, and Teredo. DNS and the pinned HTTP connection stay in Python: the tests inject a resolver, and httpx already connects to the vetted IP with the original Host and SNI. A second reqwest client would duplicate that. |
+| `file_read` | std `fs` | The root gate stays in Python. Rust reads and decodes. A ~600 KB file was 3.7 ms through the JSON envelope, slower than a direct Python read (0.27 ms for 1 MB). It is the default anyway. |
+| `decode`, `hash`, `jwt_inspect`, `jwt_decode` | existing codec (`sha2`, `hmac`, `base64`) | Default whenever the wheel is installed. Phase 1 measured hash and base64 slower than OpenSSL and `binascii` once the envelope is built. That cost is accepted so there is one implementation. |
+
+Python remains the body, with the reason, for:
+
+| Tool | Why there is no acceptable Rust body |
+|---|---|
+| `web_fetch` extraction, `web_search` | trafilatura decides the markdown. No crate reproduces it. The SSRF decision is Rust; the bytes still move through httpx. |
+| `pdf_read`, `pdf_info` | pypdf's form fields and outline. `lopdf` drops both. |
+| `pdf_create`, `html_to_pdf` | reportlab and xhtml2pdf are the layout. A Rust layout crate changes the PDF. |
+| `ocr_read`, `form_extract` | PaddleOCR and Tesseract are the model and the binary. |
+| `transcribe` | faster-whisper. `whisper.cpp` changes timestamps and VAD. |
+| `audio_*`, `video_profile` | The work is FFmpeg plus NumPy. Wrapping the binary does not change the tool. |
+| `chart_render` | matplotlib draws the PNG. `plotters` would not match the pixels. |
+| `diagram_render` | Graphviz `dot`. |
+| `barcode_read` | libzbar. |
+| `qr_generate` | segno. A QR crate changes the module layout. |
+| `execute_code`, `job_*` | The Docker sandbox. `bollard` exists; swapping it without the sandbox tests in this environment would risk the isolation. |
+| `data_profile` | Quantiles use CPython `random.Random`. A Rust sample would not match. |
+| `archive_list`, `archive_extract` | `zipfile` is already C, and the slip, link, and size checks are the product. Left in place rather than re-implement them blind. |
+| `file_write`, `file_edit`, SQLite, `time_now`, `date_calc` | The Python bodies are thin over C or `zoneinfo`. They stay until a port can keep the DST cases and the SQL allowlist in the same change. |
+| `image_compare` | The box algorithm is NumPy. An `image` port that does not match the boxes would fail the media tests. Not switched. |
+| Office and email | python-docx, python-pptx, openpyxl, and extract_msg own the markdown. `calamine` reads cells, not this markdown. |
+| Hub, `memory`, `ask_human`, `schedule`, `wait_until` | Orchestration and a store. Not a hot loop. |
 
 ## How to re-measure
 

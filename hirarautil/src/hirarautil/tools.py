@@ -425,9 +425,8 @@ class Toolset:
     ) -> dict:
         import asyncio
 
-        # HTML entity decoding is pure Python. The other formats already call
-        # C (binascii, unicode-escape) and lose to that once the envelope is built.
-        if _native_installed() and (format or "auto").strip().lower() == "html":
+        # Rust is the implementation. Python below is only the wheel-less fallback.
+        if _native_installed():
             result = await _codec(
                 "decode",
                 input,
@@ -467,8 +466,18 @@ class Toolset:
     ) -> dict:
         import asyncio
 
-        # hashlib is OpenSSL. codec_call was slower on a 1 MB sha256 (see
-        # docs/benchmarks/codec-phase1.json), so the tool stays on Python.
+        if _native_installed():
+            result = await _codec(
+                "hash",
+                input,
+                algorithms=algorithms,
+                encoding=encoding,
+                output_format=output_format,
+                max_input_chars=self.config.max_input_chars,
+            )
+            if set(result) == {"error"}:
+                return _hash_envelope(input=input, error=result["error"])
+            return result
         try:
             result = await asyncio.to_thread(
                 hash_input,
@@ -494,6 +503,16 @@ class Toolset:
     ) -> dict:
         import asyncio
 
+        if _native_installed():
+            result = await _codec(
+                "jwt_inspect",
+                input,
+                include_claims=include_claims,
+                max_input_chars=self.config.max_input_chars,
+            )
+            if set(result) == {"error"}:
+                return _jwt_inspect_envelope(input=input, error=result["error"])
+            return result
         try:
             result = await asyncio.to_thread(
                 run_jwt_inspect,
@@ -521,6 +540,18 @@ class Toolset:
     ) -> dict:
         import asyncio
 
+        if _native_installed():
+            result = await _codec(
+                "jwt_decode",
+                input,
+                verify=verify,
+                secret=secret,
+                include_signature=include_signature,
+                max_input_chars=self.config.max_input_chars,
+            )
+            if set(result) == {"error"}:
+                return _jwt_decode_envelope(input=input, error=result["error"])
+            return result
         try:
             result = await asyncio.to_thread(
                 run_jwt_decode,

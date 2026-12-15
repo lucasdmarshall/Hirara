@@ -26,15 +26,7 @@ pub fn run(v: &Value) -> Result<Value, String> {
         return Ok(json!({"fallback": true}));
     }
     // $ref and unevaluated* are where draft implementations drift.
-    if contains_key(
-        &schema,
-        &[
-            "$ref",
-            "unevaluatedProperties",
-            "unevaluatedItems",
-            "dynamicRef",
-        ],
-    ) {
+    if contains_key(&schema, &["unevaluatedProperties", "unevaluatedItems"]) {
         return Ok(json!({"fallback": true}));
     }
     let validator = match jsonschema::options()

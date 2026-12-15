@@ -1,5 +1,5 @@
 //! Scan one log file the caller has already resolved and gated.
-use regex::Regex;
+use fancy_regex::Regex;
 use serde_json::{Value, json};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -8,7 +8,8 @@ fn level_regex() -> &'static Regex {
     use std::sync::OnceLock;
     static LEVEL: OnceLock<Regex> = OnceLock::new();
     LEVEL.get_or_init(|| {
-        Regex::new(r"(?i)\b(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b").unwrap()
+        Regex::new(r"(?i)\b(CRITICAL|FATAL|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b")
+            .expect("level pattern")
     })
 }
 
@@ -46,7 +47,7 @@ pub fn run(v: &Value) -> Result<Value, String> {
         }
         if regex
             .as_ref()
-            .is_some_and(|regex| regex.find(line).is_none())
+            .is_some_and(|regex| regex.find(line).ok().flatten().is_none())
         {
             continue;
         }
@@ -134,11 +135,8 @@ fn split_lines(text: &str) -> Vec<&str> {
 }
 
 fn detect_level(text: &str) -> Option<String> {
-    let raw = level_regex()
-        .captures(text)?
-        .get(1)?
-        .as_str()
-        .to_ascii_uppercase();
+    let caps = level_regex().captures(text).ok()??;
+    let raw = caps.get(1)?.as_str().to_ascii_uppercase();
     Some(match raw.as_str() {
         "WARNING" => "WARN".to_string(),
         "FATAL" => "CRITICAL".to_string(),

@@ -43,6 +43,24 @@ _EXTRA_DENY = (
 )
 
 
+_MISSING = object()
+
+
+def _native_check_ip(raw: str):
+    try:
+        from hirara_native import run
+    except ImportError:
+        return _MISSING
+    try:
+        import json
+        result = json.loads(run(json.dumps({"action": "check_ip", "ip": raw})))
+    except (TypeError, ValueError, RuntimeError):
+        return _MISSING
+    if not isinstance(result, dict) or "reason" not in result:
+        return _MISSING
+    return result["reason"]
+
+
 class BlockedURL(ValueError):
     """The URL failed the security perimeter. Never retried, never followed."""
 
@@ -79,7 +97,15 @@ def _unwrap(ip: IPAddress) -> IPAddress:
 
 
 def check_ip(raw: str) -> str | None:
-    """Return a rejection reason for ``raw``, or ``None`` if it is fetchable."""
+    """Return a rejection reason for ``raw``, or ``None`` if it is fetchable.
+
+    The decision lives in Rust when hirara-native is installed. The Python
+    body below is the fallback for a wheel-less install, and the tests still
+    cover both.
+    """
+    native = _native_check_ip(raw)
+    if native is not _MISSING:
+        return native
     try:
         ip = _unwrap(ipaddress.ip_address(raw))
     except ValueError:

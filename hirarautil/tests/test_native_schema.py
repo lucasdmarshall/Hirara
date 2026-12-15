@@ -44,3 +44,10 @@ def test_valid_document_matches_and_invalid_stays_python():
     assert {e["path"] for e in rust[1]["errors"]} >= {"/name", "/tags/1", "/email", ""}
     assert rust[2] == py[2] and rust[2]["valid"] is True
     assert rust[3] == py[3] and rust[3]["draft"] == "Draft7"
+    ref = {
+        "type": "object",
+        "properties": {"name": {"$ref": "#/$defs/name"}},
+        "$defs": {"name": {"type": "string", "minLength": 1}},
+    }
+    assert schema.schema_validate({"name": "a"}, ref)["valid"] is True
+    assert schema.schema_validate({"name": ""}, ref)["valid"] is False

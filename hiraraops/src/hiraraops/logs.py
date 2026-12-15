@@ -9,13 +9,8 @@ from pathlib import Path
 
 from .config import OpsConfig
 
-_RUST_UNSAFE = re.compile(r"\(\?(?:[=!<]|P=|#|\()|\\[1-9]|\\Z|\\g<")
-
-
 def _native_log_scan(resolved: Path, *, lines: int, from_end: bool, pattern: str | None,
                      level: str | None, max_bytes: int) -> dict | None:
-    if pattern and _RUST_UNSAFE.search(pattern):
-        return None
     try:
         from hirara_native import run
     except ImportError:

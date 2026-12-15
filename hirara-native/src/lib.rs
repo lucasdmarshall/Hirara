@@ -4,9 +4,11 @@ mod database;
 mod documents;
 mod external;
 mod files;
+mod guard;
 mod json_query;
 mod logs_scan;
 mod math;
+mod read_file;
 mod research;
 mod schema_check;
 mod tree_scan;
@@ -27,6 +29,8 @@ fn dispatch(request: Value) -> Result<Value, String> {
         "schema_validate" => schema_check::run(&request),
         "file_search" | "file_list" => tree_scan::run(action, &request),
         "log_scan" => logs_scan::run(&request),
+        "check_ip" => guard::check_ip(&request),
+        "file_read" => read_file::run(&request),
         "symbolic_math" => math::run(&request),
         "document_index" | "document_search" | "document_remove" | "document_close" => {
             documents::run(action, &request)

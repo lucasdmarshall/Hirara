@@ -2,7 +2,7 @@
 //! the allowed roots. Symlinks are not descended, and a link whose target
 //! leaves `roots` is omitted.
 use chrono::{DateTime, Utc};
-use regex::Regex;
+use fancy_regex::RegexBuilder;
 use serde_json::{Value, json};
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
@@ -54,7 +54,12 @@ fn file_search(v: &Value) -> Result<Value, String> {
     } else {
         escape_literal(pattern)
     };
-    let regex = match Regex::new(&wrap_case(&source, case_sensitive)) {
+    let patterned = if case_sensitive {
+        source
+    } else {
+        format!("(?i){source}")
+    };
+    let regex = match RegexBuilder::new(&patterned).build() {
         Ok(regex) => regex,
         Err(_) => return Ok(json!({"fallback": true})),
     };
@@ -77,9 +82,6 @@ fn file_search(v: &Value) -> Result<Value, String> {
         .get("glob")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty());
-    if glob.is_some_and(|g| g.contains('[') || g.contains(']')) {
-        return Ok(json!({"fallback": true}));
-    }
     let base = PathBuf::from(v.get("base").and_then(Value::as_str).unwrap_or(""));
     let base_display = v
         .get("base_display")
@@ -153,7 +155,7 @@ fn file_search(v: &Value) -> Result<Value, String> {
         let lines = split_lines(&text);
         let mut seen_hit = false;
         for (i, line) in lines.iter().enumerate() {
-            let Some(found) = regex.find(line) else {
+            let Ok(Some(found)) = regex.find(line) else {
                 continue;
             };
             if matches.len() >= limit {
@@ -213,9 +215,6 @@ fn file_list(v: &Value) -> Result<Value, String> {
         .get("pattern")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty());
-    if pattern.is_some_and(|p| p.contains('[') || p.contains(']')) {
-        return Ok(json!({"fallback": true}));
-    }
     let recursive = v.get("recursive").and_then(Value::as_bool).unwrap_or(false);
     let include_hidden = v
         .get("include_hidden")
@@ -396,6 +395,17 @@ fn fnmatch(text: &str, pattern: &str) -> bool {
                     ti += 1;
                     pi += 1;
                 }
+                b'[' => {
+                    let Some((class_end, ok)) = class_match(&pattern[pi..], text.get(ti).copied())
+                    else {
+                        return false;
+                    };
+                    if !ok {
+                        return false;
+                    }
+                    ti += 1;
+                    pi += class_end;
+                }
                 other => {
                     if ti >= text.len() || text[ti] != other {
                         return false;
@@ -422,12 +432,39 @@ fn escape_literal(pattern: &str) -> String {
     out
 }
 
-fn wrap_case(pattern: &str, case_sensitive: bool) -> String {
-    if case_sensitive {
-        pattern.to_string()
-    } else {
-        format!("(?i){pattern}")
+/// `[abc]`, `[a-z]`, `[!abc]` as Python fnmatch. Returns (bytes consumed, matched).
+fn class_match(pattern: &[u8], ch: Option<u8>) -> Option<(usize, bool)> {
+    if pattern.first() != Some(&b'[') {
+        return None;
     }
+    let mut i = 1;
+    let neg = matches!(pattern.get(i), Some(b'!') | Some(b'^'));
+    if neg {
+        i += 1;
+    }
+    let start = i;
+    while i < pattern.len() && pattern[i] != b']' {
+        i += 1;
+    }
+    if i >= pattern.len() || start == i {
+        return None;
+    }
+    let body = &pattern[start..i];
+    let Some(ch) = ch else {
+        return Some((i + 1, false));
+    };
+    let mut hit = false;
+    let mut j = 0;
+    while j < body.len() {
+        if j + 2 < body.len() && body[j + 1] == b'-' {
+            hit |= ch >= body[j] && ch <= body[j + 2];
+            j += 3;
+        } else {
+            hit |= ch == body[j];
+            j += 1;
+        }
+    }
+    Some((i + 1, if neg { !hit } else { hit }))
 }
 
 fn char_index(s: &str, byte: usize) -> usize {

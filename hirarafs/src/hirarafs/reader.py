@@ -72,6 +72,27 @@ def resolve_path(path: str, *, config: FsConfig):
         raise ReadError(str(exc)) from exc
 
 
+def _native_read(resolved, *, offset: int, cap: int, encoding: str) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        result = json.loads(run(json.dumps({
+            "action": "file_read",
+            "path": str(resolved),
+            "offset": offset,
+            "cap": cap,
+            "encoding": encoding,
+        })))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def file_read(
     path: str,
     *,
@@ -113,6 +134,33 @@ def file_read(
                 f"unsupported encoding: {encoding!r} "
                 "(use auto, utf-8, ascii, latin-1, or base64)"
             ),
+        )
+
+    native = _native_read(resolved, offset=offset, cap=cap, encoding=enc)
+    if native is not None:
+        ctype, _ = mimetypes.guess_type(str(resolved))
+        if native.get("error") and native.get("content") is None and "decode failed" not in str(native.get("error")):
+            return ReadResult(
+                path=requested, resolved_path=str(resolved), size=native.get("size"),
+                offset=offset, error=native["error"],
+            )
+        content_type = ctype
+        if enc in _AUTO:
+            content_type = ctype or ("text/plain" if native.get("encoding") == "utf-8" else "application/octet-stream")
+        elif enc not in _BINARY_ENCODINGS:
+            content_type = ctype or "text/plain"
+        return ReadResult(
+            path=requested,
+            resolved_path=str(resolved),
+            content=native.get("content"),
+            encoding=native.get("encoding"),
+            size=native.get("size"),
+            bytes_read=native.get("bytes_read"),
+            offset=offset,
+            truncated=bool(native.get("truncated")),
+            content_type=content_type,
+            is_binary=native.get("is_binary"),
+            error=native.get("error"),
         )
 
     try:

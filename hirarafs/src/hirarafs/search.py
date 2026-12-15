@@ -18,14 +18,6 @@ from pathlib import Path
 from .config import FsConfig
 from .paths import PathError, parse_roots, resolve_existing_dir, resolve_existing_file, under_root
 
-# Python `re` features the Rust regex crate does not implement the same way.
-_RUST_UNSAFE = re.compile(r"\(\?(?:[=!<]|P=|#|\()|\\[1-9]|\\Z|\\g<")
-
-
-def _rust_regex_ok(pattern: str, *, regex: bool) -> bool:
-    return not regex or _RUST_UNSAFE.search(pattern) is None
-
-
 def _native_run(action: str, payload: dict) -> dict | None:
     try:
         from hirara_native import run
@@ -42,10 +34,6 @@ def _native_run(action: str, payload: dict) -> dict | None:
 
 def _search_request(pattern, path, glob, regex, case_sensitive, context, max_results,
                     include_hidden, config: FsConfig) -> dict | None:
-    if glob and ("[" in glob or "]" in glob):
-        return None
-    if not _rust_regex_ok(pattern, regex=regex):
-        return None
     roots = [str(root) for root in parse_roots(config)]
     target = (path or "").strip()
     if target and Path(target).expanduser().is_file():
@@ -73,8 +61,6 @@ def _search_request(pattern, path, glob, regex, case_sensitive, context, max_res
 
 
 def _list_request(path, pattern, recursive, include_hidden, max_entries, config: FsConfig) -> dict | None:
-    if pattern and ("[" in pattern or "]" in pattern):
-        return None
     base = resolve_existing_dir(path, config=config)
     return {
         "base": str(base),
@@ -193,7 +179,7 @@ def file_search(pattern: str, *, path: str | None = None, glob: str | None = Non
                 regex: bool = True, case_sensitive: bool = False, context: int = 0,
                 max_results: int = 200, include_hidden: bool = False,
                 config: FsConfig) -> dict:
-    if pattern and _rust_regex_ok(pattern, regex=regex):
+    if pattern:
         try:
             request = _search_request(
                 pattern, path, glob, regex, case_sensitive, context, max_results,
