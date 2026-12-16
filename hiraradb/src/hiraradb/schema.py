@@ -78,6 +78,21 @@ def schema_result_to_dict(result: SchemaResult) -> dict:
     }
 
 
+def _native_schema(**fields) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        result = json.loads(run(json.dumps({"action": "sqlite_schema", **fields})))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def _list_objects(
     conn: sqlite3.Connection,
     *,
@@ -208,6 +223,55 @@ def database_schema(
         )
 
     table_filter = (table or "").strip() or None
+
+    native = _native_schema(
+        path=resolved,
+        table=table_filter,
+        include_views=include_views,
+        include_indexes=include_indexes,
+        include_foreign_keys=include_foreign_keys,
+        include_sql=include_sql,
+        max_tables=cap,
+    )
+    if native is not None:
+        if native.get("error"):
+            return SchemaResult(
+                database=name,
+                path=resolved,
+                duration_ms=int(native.get("duration_ms") or 0),
+                error=native["error"],
+            )
+        tables = []
+        for item in native.get("tables") or []:
+            info = TableInfo(
+                name=item["name"],
+                type=item["type"],
+                columns=[
+                    ColumnInfo(
+                        name=col["name"],
+                        type=col.get("type") or None,
+                        notnull=bool(col.get("notnull")),
+                        pk=int(col.get("pk") or 0),
+                        default=col.get("default"),
+                    )
+                    for col in item.get("columns") or []
+                ],
+            )
+            if "indexes" in item:
+                info.indexes = item["indexes"]
+            if "foreign_keys" in item:
+                info.foreign_keys = item["foreign_keys"]
+            if "sql" in item:
+                info.sql = item.get("sql")
+            tables.append(info)
+        return SchemaResult(
+            database=name,
+            path=resolved,
+            tables=tables,
+            table_count=int(native.get("table_count") or len(tables)),
+            truncated=bool(native.get("truncated")),
+            duration_ms=int(native.get("duration_ms") or 0),
+        )
 
     try:
         conn = _connect(resolved, readonly=ro, timeout=cfg.timeout)

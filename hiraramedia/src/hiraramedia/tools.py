@@ -225,7 +225,7 @@ class Toolset:
             async with opened(self.config, **_src(kw, "file")) as src:
                 def work():
                     img = images.load_rgb(src.path, self.config.max_pixels)
-                    return barcodes.read(img)
+                    return barcodes.read(img, path=str(src.path))
 
                 r = await asyncio.to_thread(work)
             text = (f"{r['count']} code(s): " + "; ".join(f"{c['type']} {c['data'][:80]!r}" for c in r["codes"])

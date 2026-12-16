@@ -45,6 +45,27 @@ def write_result_to_dict(result: WriteResult) -> dict:
     }
 
 
+def _native_put(target, data: bytes, *, append: bool) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import base64
+        import json
+        result = json.loads(run(json.dumps({
+            "action": "file_put",
+            "path": str(target),
+            "append": append,
+            "data_b64": base64.b64encode(data).decode("ascii"),
+        })))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def _normalize_encoding(raw: str | None, default: str) -> str:
     value = (raw if raw is not None else default or "utf-8").strip().lower()
     if value in {"utf8"}:
@@ -136,6 +157,27 @@ def file_write(
             created=False,
             appended=False,
             error=f"file already exists (overwrite=false): {target}",
+        )
+
+    native = _native_put(target, data, append=append)
+    if native is not None:
+        if native.get("error"):
+            return WriteResult(
+                path=requested,
+                resolved_path=str(target),
+                encoding=used_enc,
+                created=not existed,
+                appended=append,
+                error=native["error"],
+            )
+        return WriteResult(
+            path=requested,
+            resolved_path=str(target),
+            bytes_written=native.get("bytes_written"),
+            size=native.get("size"),
+            encoding=used_enc,
+            created=not existed,
+            appended=append,
         )
 
     mode = "ab" if append else "wb"

@@ -188,6 +188,26 @@ async def test_extract_tar_skips_links_and_symlinked_dirs(ts, root, tmp_path_fac
     assert "symlink" in reasons["trap/new/file.txt"]
 
 
+async def test_extract_skips_hardlinks(ts, root):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        info = tarfile.TarInfo("link")
+        info.type = tarfile.LNKTYPE
+        info.linkname = "good.txt"
+        tf.addfile(info)
+        info = tarfile.TarInfo("good.txt")
+        info.size = 2
+        tf.addfile(info, io.BytesIO(b"ok"))
+    (root / "links.tar").write_bytes(buf.getvalue())
+    out = root / "out-links"
+    out.mkdir()
+    r = await ts.archive_extract(path=str(root / "links.tar"), dest=str(out))
+    assert r["error"] is None
+    assert (out / "good.txt").read_text() == "ok"
+    reasons = {s["name"]: s["reason"] for s in r["skipped"]}
+    assert reasons["link"].startswith("hardlink")
+
+
 async def test_extract_stops_bombs(root):
     _zip(root / "bomb.zip", [("big.bin", b"\0" * 2_000_000)])
     out = root / "out"

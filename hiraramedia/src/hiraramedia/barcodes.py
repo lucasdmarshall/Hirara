@@ -37,7 +37,28 @@ def _kind(text: str) -> str:
     return "text"
 
 
-def read(img: Image.Image) -> dict:
+def _native(payload: dict) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        result = json.loads(run(json.dumps(payload)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
+def read(img: Image.Image, *, path: str | None = None) -> dict:
+    if path is not None:
+        native = _native({"action": "barcode_read", "path": path})
+        if native is not None:
+            if native.get("error"):
+                raise MediaError(native["error"])
+            return native
     try:
         from pyzbar import pyzbar
     except ImportError as exc:  # pragma: no cover - environment guard
@@ -80,6 +101,27 @@ def read(img: Image.Image) -> dict:
 
 def generate(data: str, *, error: str = "M", scale: int = 8, border: int = 4, fmt: str = "png",
              dark: str = "#000000", light: str = "#ffffff", micro: bool = False) -> tuple[bytes, dict]:
+    native = _native({
+        "action": "qr_generate",
+        "data": data,
+        "error_correction": error,
+        "scale": int(scale),
+        "border": int(border),
+        "format": fmt,
+    })
+    if native is not None:
+        if native.get("error"):
+            raise MediaError(native["error"])
+        raw = base64.b64decode(native["bytes_b64"])
+        meta = {
+            "version": native.get("version"),
+            "error_correction": native.get("error_correction"),
+            "modules": native.get("modules"),
+            "width": native.get("width"),
+            "height": native.get("height"),
+            "kind": native.get("kind"),
+        }
+        return raw, meta
     try:
         import segno
     except ImportError as exc:  # pragma: no cover

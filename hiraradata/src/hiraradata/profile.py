@@ -410,9 +410,37 @@ def _chain(*iterables):
         yield from it
 
 
+def _native_profile(payload: dict) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        result = json.loads(run(json.dumps(payload)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def profile_path(path: Path, *, fmt: str | None = None, sheet: str | None = None,
                  delimiter: str | None = None, has_header: bool | None = None,
                  max_rows: int = 2_000_000, max_columns: int = 500, sample_rows: int = 5) -> dict:
+    native = _native_profile({
+        "action": "data_profile",
+        "path": str(path),
+        "format": fmt,
+        "delimiter": delimiter,
+        "has_header": has_header,
+        "max_rows": max_rows,
+        "max_columns": max_columns,
+        "sample_rows": sample_rows,
+    })
+    if native is not None:
+        if native.get("error"):
+            raise DataError(native["error"])
+        return native
     with path.open("rb") as handle:
         head = handle.read(4096)
     kind = detect_format(path, fmt, head)
@@ -426,6 +454,17 @@ def profile_path(path: Path, *, fmt: str | None = None, sheet: str | None = None
 
 
 def profile_records(data, *, max_rows: int, max_columns: int, sample_rows: int = 5) -> dict:
+    native = _native_profile({
+        "action": "data_profile",
+        "records": data,
+        "max_rows": max_rows,
+        "max_columns": max_columns,
+        "sample_rows": sample_rows,
+    })
+    if native is not None:
+        if native.get("error"):
+            raise DataError(native["error"])
+        return native
     header, rows = _records_to_rows(data, max_columns)
     return _profile(header, iter(rows), "records", {}, max_rows=max_rows, sample_rows=sample_rows)
 

@@ -60,7 +60,35 @@ def describe(moment: datetime) -> dict:
     }
 
 
+def _native_clock(action: str, **fields) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        payload = {"action": action}
+        for key, value in fields.items():
+            if value is not None:
+                payload[key] = value
+        result = json.loads(run(json.dumps(payload)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def time_now(timezones: list[str] | str | None = None, *, now: datetime | None = None) -> dict:
+    native = _native_clock(
+        "time_now",
+        timezones=timezones,
+        now=now.astimezone(timezone.utc).isoformat().replace("+00:00", "+00:00") if now else None,
+    )
+    if native is not None:
+        if native.get("error"):
+            raise TimeError(native["error"])
+        return native
     current = now or datetime.now(timezone.utc)
     names = [timezones] if isinstance(timezones, str) else (timezones or ["UTC"])
     if len(names) > 50:
@@ -218,6 +246,29 @@ def date_calc(
     weekend: list[str] | None = None,
     now: datetime | None = None,
 ) -> dict:
+    native = _native_clock(
+        "date_calc",
+        operation=operation,
+        date=date_value,
+        other=other,
+        timezone=timezone_name,
+        to_timezones=to_timezones,
+        years=years,
+        months=months,
+        weeks=weeks,
+        days=days,
+        hours=hours,
+        minutes=minutes,
+        seconds=seconds,
+        business_days=business_days,
+        holidays=holidays,
+        weekend=weekend,
+        now=now.astimezone(timezone.utc).isoformat() if now else None,
+    )
+    if native is not None:
+        if native.get("error"):
+            raise TimeError(native["error"])
+        return native
     current = now or datetime.now(timezone.utc)
     tz = get_zone(timezone_name)
     op = (operation or "").strip().lower()

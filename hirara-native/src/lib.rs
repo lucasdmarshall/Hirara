@@ -1,5 +1,8 @@
 //! Tool logic only. Python owns tool permissions, transports and shared HTTP egress.
+mod archive;
+mod clock;
 mod codec;
+mod codes;
 mod database;
 mod documents;
 mod external;
@@ -8,9 +11,12 @@ mod guard;
 mod json_query;
 mod logs_scan;
 mod math;
+mod mutate;
+mod profile;
 mod read_file;
 mod research;
 mod schema_check;
+mod sqlite_db;
 mod tree_scan;
 
 use pyo3::prelude::*;
@@ -31,6 +37,12 @@ fn dispatch(request: Value) -> Result<Value, String> {
         "log_scan" => logs_scan::run(&request),
         "check_ip" => guard::check_ip(&request),
         "file_read" => read_file::run(&request),
+        "file_put" | "file_edit_native" => mutate::run(action, &request),
+        "archive_list" | "archive_extract" => archive::run(action, &request),
+        "time_now" | "date_calc" => clock::run(action, &request),
+        "sqlite_query" | "sqlite_schema" => sqlite_db::run(action, &request),
+        "data_profile" => profile::run(&request),
+        "barcode_read" | "qr_generate" | "barcode_generate" => codes::run(action, &request),
         "symbolic_math" => math::run(&request),
         "document_index" | "document_search" | "document_remove" | "document_close" => {
             documents::run(action, &request)

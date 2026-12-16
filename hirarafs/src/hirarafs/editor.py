@@ -20,6 +20,23 @@ from .paths import PathError, resolve_existing_file
 MAX_DIFF_LINES = 400
 
 
+def _native_edit(target, **fields) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        payload = {"action": "file_edit_native", "path": str(target)}
+        payload.update({key: value for key, value in fields.items() if value is not None})
+        result = json.loads(run(json.dumps(payload)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 class EditError(ValueError):
     """Caller-facing file_edit failure."""
 
@@ -61,12 +78,23 @@ def file_edit(
 ) -> dict:
     if not config.allow_write and not dry_run:
         raise EditError("file editing is disabled (CFS_ALLOW_WRITE=false)")
-    plan = _normalise(edits, old_string, new_string, replace_all)
     try:
         target = resolve_existing_file(path, config=config)
     except PathError as exc:
         raise EditError(str(exc)) from exc
 
+    native = _native_edit(
+        target, edits=edits, old_string=old_string, new_string=new_string,
+        replace_all=replace_all, dry_run=dry_run, max_bytes=config.max_write_bytes,
+    )
+    if native is not None:
+        if native.get("error"):
+            raise EditError(native["error"])
+        native["path"] = path
+        native["resolved_path"] = str(target)
+        return native
+
+    plan = _normalise(edits, old_string, new_string, replace_all)
     raw = target.read_bytes()
     if len(raw) > config.max_write_bytes:
         raise EditError(f"file is larger than CFS_MAX_WRITE_BYTES ({config.max_write_bytes})")

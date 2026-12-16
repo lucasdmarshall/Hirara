@@ -17,7 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cap-std = "3"
 rustix = { version = "1", features = ["fs"] }
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 jmespath = { version = "0.5", features = ["sync"] }
 jsonschema = { version = "0.33", default-features = false }
 fancy-regex = "0.14"
@@ -42,3 +42,13 @@ tpt-math-symbolic = "=0.2.0"
 gyrfalcon = { git = "https://github.com/lucasdmarshall/Gyrfalcon.git", rev = "c4851100aa8f21e20395be3f59120dd8459ed622" }
 gyrfalcon-ingest = { git = "https://github.com/lucasdmarshall/Gyrfalcon.git", rev = "c4851100aa8f21e20395be3f59120dd8459ed622" }
 tempfile = "3"
+chrono-tz = "0.10"
+rusqlite = { version = "0.32", features = ["bundled"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+tar = "0.4"
+flate2 = "1"
+bzip2 = "0.5"
+xz2 = "0.1"
+qrcode = { version = "0.14", default-features = false, features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+rxing = "0.7"

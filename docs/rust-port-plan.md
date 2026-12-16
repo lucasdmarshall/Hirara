@@ -164,14 +164,9 @@ SQLite through the stdlib is already the C library. 20k rows came back in
 0.96 ms, and `rusqlite` would still have to build the same JSON rows. The
 statement allowlist stays in Python.
 
-`archive_list` is 12.5 ms for 2000 entries because `zipfile` is C. Extract
-spends its time on the zip-slip, link, and size checks. Those stay on the
-Python implementation that the archive tests already pin down.
-
-`data_profile` was not ported. Quantiles come from a reservoir filled by
-CPython's `random.Random`, seeded by the column name. A Rust port would change
-those numbers unless it reproduced that generator. The rest of the profile is
-NumPy.
+Those phase 2 timings predate the phase 5 ports. Archives, SQLite, file
+write and edit, the calendar, QR and barcodes, and CSV/JSON profiling now
+run in Rust. The phase 5 section has the current numbers and the differences.
 
 Lookaround, backreferences, and `[seq]` globs now run in Rust. See the
 crate table below. The phase 2 paragraph above is the measurement from before
@@ -201,14 +196,26 @@ Python remains the body, with the reason, for:
 | `chart_render` | matplotlib draws the PNG. `plotters` would not match the pixels. |
 | `diagram_render` | Graphviz `dot`. |
 | `barcode_read` | libzbar. |
-| `qr_generate` | segno. A QR crate changes the module layout. |
+| `data_profile` xlsx and parquet loaders | openpyxl and pyarrow still read those files. Column stats for CSV, JSON and JSONL are Rust. |
 | `execute_code`, `job_*` | The Docker sandbox. `bollard` exists; swapping it without the sandbox tests in this environment would risk the isolation. |
-| `data_profile` | Quantiles use CPython `random.Random`. A Rust sample would not match. |
-| `archive_list`, `archive_extract` | `zipfile` is already C, and the slip, link, and size checks are the product. Left in place rather than re-implement them blind. |
-| `file_write`, `file_edit`, SQLite, `time_now`, `date_calc` | The Python bodies are thin over C or `zoneinfo`. They stay until a port can keep the DST cases and the SQL allowlist in the same change. |
 | `image_compare` | The box algorithm is NumPy. An `image` port that does not match the boxes would fail the media tests. Not switched. |
 | Office and email | python-docx, python-pptx, openpyxl, and extract_msg own the markdown. `calamine` reads cells, not this markdown. |
 | Hub, `memory`, `ask_human`, `schedule`, `wait_until` | Orchestration and a store. Not a hot loop. |
+
+## Phase 5
+
+These are the default when the wheel is installed. Python remains the fallback when it is not. Numbers are in [phase5.json](benchmarks/phase5.json).
+
+| Tool | Crate | Difference from the Python body |
+|---|---|---|
+| `archive_list`, `archive_extract` | `zip` 2.2, `tar` 0.4, `flate2`, `bzip2`, `xz2`, `rustix` | Same slip, symlink, hardlink, and size checks. Directory creation uses `O_NOFOLLOW`. A 2000-entry zip list was 7.4 ms versus 12.3 ms. |
+| SQLite `database_query`, `database_schema` | `rusqlite` 0.32, bundled | The statement allowlist and `query_only` are unchanged. A 100-row select was 0.67 ms either way; both call SQLite. |
+| `file_write` | std `fs` | Root checks stay in Python. The write is truncate or append, as before. |
+| `file_edit` | std `fs` plus a temp file and `rename` | Atomic replace, and the previous mode is kept. |
+| `time_now`, `date_calc` | `chrono` and `chrono-tz` 0.10 | A missing local time is pushed forward the way `zoneinfo` does. An ambiguous time keeps the first occurrence (`fold=0`). |
+| `qr_generate` | `qrcode` 0.14 | The module layout can differ from segno. Decoding the PNG returns the same payload. |
+| `barcode_read`, linear generate | `rxing` 0.7 | Decode retries greyscale and a 2× upscale. A Code 128 round trip is covered. Type names are `QRCODE` and `CODE128`. |
+| `data_profile` for CSV, TSV, JSON, JSONL | in-tree scan | Below 20,000 numeric values the quantile uses every value and linear interpolation, so it matches NumPy on small columns. Above that, the reservoir is not CPython's `random.Random`. Compare those quantiles with a relative tolerance of 0.05. xlsx and parquet still load in Python. |
 
 ## How to re-measure
 

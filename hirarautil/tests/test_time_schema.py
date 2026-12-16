@@ -45,6 +45,19 @@ def test_add_months_clamps_and_business_days():
     assert r["result"]["date"] == "2026-10-29"
 
 
+def test_dst_gap_and_ambiguous_local_times():
+    # 02:30 never happened on the 2026 spring-forward; zoneinfo projects it to 03:30 EDT.
+    gap = date_calc("info", date_value="2026-03-08T02:30", timezone_name="America/New_York", now=NOW)
+    assert gap["result"]["time"] == "03:30:00"
+    assert gap["result"]["dst"] is True and gap["result"]["utc_offset"] == "-04:00"
+    # 01:30 happened twice. fold=0 keeps the first occurrence, still on EDT.
+    ambiguous = date_calc(
+        "info", date_value="2026-11-01T01:30", timezone_name="America/New_York", now=NOW,
+    )
+    assert ambiguous["result"]["time"] == "01:30:00"
+    assert ambiguous["result"]["dst"] is True and ambiguous["result"]["utc_offset"] == "-04:00"
+
+
 def test_add_across_dst_keeps_wall_clock_for_days():
     # US DST ends 2026-11-01: +1 day keeps 09:00, +24 hours does not.
     r = date_calc("add", date_value="2026-10-31T09:00", timezone_name="America/New_York",

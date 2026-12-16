@@ -91,6 +91,18 @@ async def test_profile_jsonl_semicolon_xlsx(ts, tmp_path):
     assert "no sheet" in r["error"]
 
 
+async def test_quantile_tolerance_on_full_sample(ts):
+    """Below the 20,000-value reservoir, quantiles use every value.
+
+    The interpolation matches NumPy's linear percentile, so this median is exact.
+    Once a column is sampled, the median may move; comparisons should allow a
+    relative tolerance of 0.05 rather than an exact float.
+    """
+    rows = "\n".join(["n"] + [str(i * 10) for i in range(30)])
+    r = await ts.data_profile(data=rows)
+    assert abs(col(r, "n")["numeric"]["median"] - 145) <= 1e-6
+
+
 async def test_profile_limits_and_errors(ts, tmp_path):
     big = "n\n" + "\n".join(str(i) for i in range(1000)) + "\n"
     r = await ts.data_profile(data=big, max_rows=100)

@@ -25,6 +25,21 @@ from .paths import PathError, resolve_existing_dir, resolve_existing_file
 CHUNK = 1 << 16
 
 
+def _native(payload: dict) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        result = json.loads(run(json.dumps(payload)))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 class ArchiveError(ValueError):
     """Caller-facing archive failure."""
 
@@ -128,6 +143,16 @@ def archive_list(path: str, *, max_entries: int = 1000, config: FsConfig) -> dic
         src = resolve_existing_file(path, config=config)
     except PathError as exc:
         raise ArchiveError(str(exc)) from exc
+    native = _native({
+        "action": "archive_list",
+        "path": str(src),
+        "display_path": path,
+        "max_entries": max_entries,
+    })
+    if native is not None:
+        if native.get("error"):
+            raise ArchiveError(native["error"])
+        return native
     kind = _kind(src)
     entries, count, total, unsafe = [], 0, 0, 0
     limit = max(1, min(int(max_entries), 20_000))
@@ -166,6 +191,20 @@ def archive_extract(path: str, *, dest: str, members: list[str] | None = None,
         out = resolve_existing_dir(dest, config=config)
     except PathError as exc:
         raise ArchiveError(str(exc)) from exc
+    native = _native({
+        "action": "archive_extract",
+        "path": str(src),
+        "display_path": path,
+        "dest": str(out),
+        "members": members,
+        "overwrite": overwrite,
+        "max_bytes": config.max_extract_bytes,
+        "max_files": config.max_extract_files,
+    })
+    if native is not None:
+        if native.get("error"):
+            raise ArchiveError(native["error"])
+        return native
     kind = _kind(src)
     wanted = set(members) if members else None
 

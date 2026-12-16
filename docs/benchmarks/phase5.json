@@ -1,0 +1,41 @@
+{
+  "note": "Release build. rust_over_python above 1 is a Rust win. SQLite and file_write are already a C library or one syscall, so they stay near 1.",
+  "cases": [
+    {
+      "name": "archive_list_2000_zip_entries",
+      "python_ns": 12297189,
+      "rust_ns": 7375262,
+      "rust_over_python": 1.67
+    },
+    {
+      "name": "file_write_small",
+      "python_ns": 63488,
+      "rust_ns": 70974,
+      "rust_over_python": 0.89
+    },
+    {
+      "name": "sqlite_select_100_of_20000",
+      "python_ns": 679483,
+      "rust_ns": 668671,
+      "rust_over_python": 1.02
+    },
+    {
+      "name": "date_calc_dst_zone",
+      "python_ns": 28802,
+      "rust_ns": 22091,
+      "rust_over_python": 1.3
+    },
+    {
+      "name": "data_profile_20000_csv_rows",
+      "python_ns": 284155588,
+      "rust_ns": 24494830,
+      "rust_over_python": 11.6
+    },
+    {
+      "name": "qr_generate",
+      "python_ns": 2624721,
+      "rust_ns": 364172,
+      "rust_over_python": 7.21
+    }
+  ]
+}

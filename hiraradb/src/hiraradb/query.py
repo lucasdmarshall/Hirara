@@ -205,6 +205,21 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def _native_query(**fields) -> dict | None:
+    try:
+        from hirara_native import run
+    except ImportError:
+        return None
+    try:
+        import json
+        result = json.loads(run(json.dumps({"action": "sqlite_query", **fields})))
+    except (TypeError, ValueError, RuntimeError):
+        return None
+    if not isinstance(result, dict) or result.get("fallback"):
+        return None
+    return result
+
+
 def _connect(path: str, *, readonly: bool, timeout: float) -> sqlite3.Connection:
     if path == ":memory:":
         if readonly:
@@ -278,6 +293,24 @@ def database_query(
             readonly=ro,
             duration_ms=int((time.perf_counter() - started) * 1000),
             error="params must be a list or object",
+        )
+
+    native = _native_query(
+        path=resolved, sql=body, params=bind, readonly=ro,
+        max_rows=limit, max_sql_chars=cfg.max_sql_chars,
+    )
+    if native is not None:
+        return QueryResult(
+            database=name,
+            path=resolved,
+            sql=native.get("sql") or body,
+            columns=list(native.get("columns") or []),
+            rows=native.get("rows") or [],
+            row_count=int(native.get("row_count") or 0),
+            truncated=bool(native.get("truncated")),
+            readonly=ro,
+            duration_ms=int(native.get("duration_ms") or (time.perf_counter() - started) * 1000),
+            error=native.get("error"),
         )
 
     try:
