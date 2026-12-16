@@ -95,8 +95,9 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
 
         // Cannot be undone
         "language_normalize" | "text_diff" | "record_match" | "report_render" => (Read, false),
-        "source_ingest" => (Ingest, false),
-        "snapshot_store" | "monitor_job" | "invoice_intake" => (Write, false),
+        "source_ingest" | "recording_transcribe" => (Ingest, false),
+        "call_qa_score" => (Read, false),
+        "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker" => (Write, false),
         "invoice_match_po" | "support_triage" => (Read, false),
         "support_ingest" => (Ingest, false),
 

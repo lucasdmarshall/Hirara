@@ -22,6 +22,9 @@ TOOL_NAMES = (
     "email_auth_check",
     "tls_inspect",
     "security_audit",
+    "recording_transcribe",
+    "call_qa_score",
+    "action_tracker",
 )
 
 _DESCRIPTIONS = {
@@ -42,6 +45,9 @@ _DESCRIPTIONS = {
     "email_auth_check": "Grade SPF, DKIM, DMARC, MTA-STS and TLS-RPT from records or live DNS.",
     "tls_inspect": "Read a certificate and report expiry, names and a grade.",
     "security_audit": "Combine mail and TLS findings into a scored memo. Requires a signed scope. Egress.",
+    "recording_transcribe": "Attach segments and quality notes to a transcript from the existing transcribe tool.",
+    "call_qa_score": "Score a call against a rubric with quoted evidence and list action items.",
+    "action_tracker": "Store action items and list open, done and overdue ones.",
 }
 
 

@@ -6,6 +6,7 @@ mod jobs;
 mod language;
 mod matching;
 mod notify;
+mod qa;
 mod report;
 mod security;
 mod snapshot;
@@ -38,6 +39,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "email_auth_check" => security::email_auth(&request),
         "tls_inspect" => security::tls_inspect(&request),
         "security_audit" => security::audit(&request),
+        "recording_transcribe" => qa::transcribe(&request),
+        "call_qa_score" => qa::score(&request),
+        "action_tracker" => qa::tracker(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

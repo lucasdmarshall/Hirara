@@ -43,6 +43,14 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `tls_inspect` | egress | pem, host, now | subject, issuer, SANs, days to expiry, grade | None. Parsing uses `x509-parser`. A live handshake is not required for the grade. |
 | `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. The scan refuses to run without the scope string. |
 
+## Meeting and call QA
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `recording_transcribe` | ingest | files with an optional transcript, language, duration, improve_audio | segments, quality notes, needs_reader | `transcribe` when no transcript is supplied. `audio_fix` is named in the notes when improve_audio is set. This tool does not run Whisper. |
+| `call_qa_score` | read | transcripts, rubric, compliance phrases, action rules | per-call scores with quotes and timestamps, action items, summary | `chart_render` and `html_to_pdf` for the team pack. Scoring is phrase matching. |
+| `action_tracker` | write | db, items, now, done_id | open, done, overdue | None. Reminders are a `monitor_job` the caller can create from the overdue list. |
+
 ## Not built in this pass
 
-HR, legal, market, BI, ops and retail scenario tools are not in the tree. Shared primitives above are what they would sit on.
+HR (`resume_intake`, `resume_shortlist`, `interview_schedule`), legal (`contract_review`, `contract_sign_request`), market (`competitor_snapshot`, `competitor_diff_report`), BI (`report_build`, `report_deliver`), ops (`incident_diagnose`, `incident_remediate`, `incident_alert`) and retail (`stock_scan`, `receipt_digitize`, `reorder_check`) are not in the tree. The shared primitives are what they would sit on.

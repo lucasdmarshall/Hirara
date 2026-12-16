@@ -188,6 +188,9 @@ TOOLS: dict[str, ToolRoute] = {
     "email_auth_check": ToolRoute("email_auth_check", "hiraratools", "/email_auth_check"),
     "tls_inspect": ToolRoute("tls_inspect", "hiraratools", "/tls_inspect"),
     "security_audit": ToolRoute("security_audit", "hiraratools", "/security_audit"),
+    "recording_transcribe": ToolRoute("recording_transcribe", "hiraratools", "/recording_transcribe"),
+    "call_qa_score": ToolRoute("call_qa_score", "hiraratools", "/call_qa_score"),
+    "action_tracker": ToolRoute("action_tracker", "hiraratools", "/action_tracker"),
 }
 
 
