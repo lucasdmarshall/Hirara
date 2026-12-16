@@ -46,10 +46,7 @@ fn invoice_fields_duplicates_and_po_mismatches() {
             {"id": "e2", "text": "still not an invoice"},
         ]}),
     );
-    assert!(
-        blanks["invoices"][1]["duplicate_of"].is_string(),
-        "blank supplier/number/total collapses distinct texts"
-    );
+    assert!(blanks["invoices"][1]["duplicate_of"].is_null());
     let again = call(
         "invoice_intake",
         json!({"dedupe_db": db, "invoices": [{"id": "a2", "text": good}]}),
@@ -85,7 +82,7 @@ fn invoice_fields_duplicates_and_po_mismatches() {
 }
 
 #[test]
-fn two_pos_for_one_supplier_keep_only_the_first() {
+fn two_pos_for_one_supplier_match_the_total() {
     let matched = call(
         "invoice_match_po",
         json!({
@@ -96,8 +93,8 @@ fn two_pos_for_one_supplier_keep_only_the_first() {
             ]
         }),
     );
-    assert!(matched["matched"].as_array().unwrap().is_empty());
-    assert_eq!(matched["mismatch"][0]["po"], "PO-old");
+    assert!(matched["mismatch"].as_array().unwrap().is_empty());
+    assert_eq!(matched["matched"][0]["po"], "PO-right");
 }
 
 #[test]
@@ -266,7 +263,14 @@ fn snapshot_history_text_diff_and_record_match() {
         "text_diff",
         json!({"a": "alpha beta", "b": "beta alpha", "granularity": "word"}),
     );
-    assert_eq!(word["similarity"], 100.0);
+    assert!(word["similarity"].as_f64().unwrap() < 100.0);
+    assert!(
+        word["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|change| change["kind"] == "moved")
+    );
     let edited = call(
         "text_diff",
         json!({"a": "Pay within ten days.", "b": "Pay within thirty days.", "granularity": "sentence"}),

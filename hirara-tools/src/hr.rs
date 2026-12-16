@@ -33,12 +33,19 @@ pub fn intake(v: &Value) -> Result<Value, String> {
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect::<Vec<_>>();
+        let secrets = [name.as_str(), age.as_str(), gender.as_str(), photo.as_str()];
         let evidence = text
             .lines()
             .filter_map(|line| {
                 let rest = line.trim().strip_prefix("Page ")?;
                 let (page, quote) = rest.split_once(':')?;
-                Some(json!({"page": page.trim(), "quote": quote.trim()}))
+                let mut quote = quote.trim().to_string();
+                for secret in secrets {
+                    if secret.chars().count() >= 2 {
+                        quote = quote.replace(secret, "[redacted]");
+                    }
+                }
+                Some(json!({"page": page.trim(), "quote": quote}))
             })
             .collect::<Vec<_>>();
         let seal_id = sha256_hex(format!("{id}|{name}|{age}|{gender}|{photo}").as_bytes());

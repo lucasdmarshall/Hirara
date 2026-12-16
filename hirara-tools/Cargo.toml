@@ -10,17 +10,19 @@ name = "hirara_tools"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-pyo3 = { version = "0.27", features = ["abi3-py311"] }
+pyo3 = { version = "0.29", features = ["abi3-py311"] }
 hirara-policy = { path = "../hirara-policy" }
 serde_json = "1"
 sha2 = "0.10"
 hex = "0.4"
-rusqlite = { version = "0.32", features = ["bundled"] }
-zip = { version = "2.2", default-features = false, features = ["deflate"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 regex = "1"
 x509-parser = "0.16"
-hickory-resolver = "0.24"
+hickory-resolver = "0.26"
+sqlparser = "0.59"
+tokio = { version = "1", features = ["rt", "net", "time"] }
 
 [dev-dependencies]
 proptest = "1"

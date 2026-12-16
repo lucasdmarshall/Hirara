@@ -4,17 +4,43 @@ use crate::notify;
 use serde_json::{Value, json};
 
 pub fn diagnose(v: &Value) -> Result<Value, String> {
-    let mut events = v.get("events").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut events = v
+        .get("events")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let since = v.get("since").and_then(Value::as_str).unwrap_or("");
     events.retain(|event| event.get("at").and_then(Value::as_str).unwrap_or("") >= since);
-    events.sort_by(|a, b| a["at"].as_str().unwrap_or("").cmp(b["at"].as_str().unwrap_or("")));
-    let runbooks = v.get("runbooks").and_then(Value::as_array).cloned().unwrap_or_default();
+    events.sort_by(|a, b| {
+        a["at"]
+            .as_str()
+            .unwrap_or("")
+            .cmp(b["at"].as_str().unwrap_or(""))
+    });
+    let runbooks = v
+        .get("runbooks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut hypotheses = Vec::new();
     for book in &runbooks {
-        let needles: Vec<String> = book.get("match").and_then(Value::as_array).map(|items| items.iter().filter_map(|i| i.as_str().map(|s| s.to_lowercase())).collect()).unwrap_or_default();
+        let needles: Vec<String> = book
+            .get("match")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|i| i.as_str().map(|s| s.to_lowercase()))
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut hits = Vec::new();
         for event in &events {
-            let text = event.get("text").and_then(Value::as_str).unwrap_or("").to_lowercase();
+            let text = event
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_lowercase();
             if needles.iter().all(|needle| text.contains(needle)) {
                 hits.push(event.clone());
             }
@@ -23,16 +49,32 @@ pub fn diagnose(v: &Value) -> Result<Value, String> {
             hypotheses.push(json!({"runbook": book.get("id"), "score": hits.len(), "evidence": hits, "steps": book.get("steps").cloned().unwrap_or(json!([]))}));
         }
     }
-    hypotheses.sort_by(|a, b| b["score"].as_i64().unwrap_or(0).cmp(&a["score"].as_i64().unwrap_or(0)));
+    hypotheses.sort_by(|a, b| {
+        b["score"]
+            .as_i64()
+            .unwrap_or(0)
+            .cmp(&a["score"].as_i64().unwrap_or(0))
+    });
     Ok(json!({"timeline": events, "hypotheses": hypotheses, "error": null}))
 }
 
 pub fn remediate(v: &Value) -> Result<Value, String> {
-    let step_id = v.get("runbook_step_id").and_then(Value::as_str).ok_or("runbook_step_id is required")?;
-    let runbooks = v.get("runbooks").and_then(Value::as_array).cloned().unwrap_or_default();
+    let step_id = v
+        .get("runbook_step_id")
+        .and_then(Value::as_str)
+        .ok_or("runbook_step_id is required")?;
+    let runbooks = v
+        .get("runbooks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut chosen = None;
     for book in &runbooks {
-        let steps = book.get("steps").and_then(Value::as_array).into_iter().flatten();
+        let steps = book
+            .get("steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten();
         for step in steps {
             if step.get("id").and_then(Value::as_str) == Some(step_id) {
                 chosen = Some(step.clone());
@@ -50,18 +92,33 @@ pub fn remediate(v: &Value) -> Result<Value, String> {
     }
     let before = v.get("before").cloned().unwrap_or(json!({}));
     let after = v.get("after").cloned().unwrap_or(json!({}));
-    let checks = v.get("verify_checks").and_then(Value::as_array).cloned().unwrap_or_default();
+    let checks = v
+        .get("verify_checks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut failed = Vec::new();
     for check in &checks {
         let key = check.as_str().unwrap_or("");
-        if after.get(key) != Some(&json!("ok")) && after.get(key).and_then(Value::as_str) != Some("ok") {
+        if after.get(key) != Some(&json!("ok"))
+            && after.get(key).and_then(Value::as_str) != Some("ok")
+        {
             failed.push(key);
         }
     }
-    let token_body = json!({"incident_id": v.get("incident_id"), "step": step_id, "target": v.get("target")});
+    let token_body = json!({
+        "incident_id": v.get("incident_id"),
+        "step": step_id,
+        "target": v.get("target"),
+        "action": step.get("action"),
+    });
     let token = crate::util::sha256_hex(token_body.to_string().as_bytes());
-    if v.get("confirm").and_then(Value::as_bool) != Some(true) || v.get("preview_token").and_then(Value::as_str) != Some(token.as_str()) {
-        return Ok(json!({"status": "preview", "before": before, "action": step.get("action"), "preview_token": token, "error": null}));
+    if v.get("confirm").and_then(Value::as_bool) != Some(true)
+        || v.get("preview_token").and_then(Value::as_str) != Some(token.as_str())
+    {
+        return Ok(
+            json!({"status": "preview", "before": before, "action": step.get("action"), "preview_token": token, "error": null}),
+        );
     }
     Ok(json!({
         "status": "applied",
@@ -75,9 +132,15 @@ pub fn remediate(v: &Value) -> Result<Value, String> {
 }
 
 pub fn alert(v: &Value) -> Result<Value, String> {
-    let incident = v.get("incident_id").and_then(Value::as_str).ok_or("incident_id is required")?;
+    let incident = v
+        .get("incident_id")
+        .and_then(Value::as_str)
+        .ok_or("incident_id is required")?;
     let severity = v.get("severity").and_then(Value::as_str).unwrap_or("high");
-    let message = v.get("message").and_then(Value::as_str).unwrap_or("incident");
+    let message = v
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("incident");
     notify::run(&json!({
         "to": v.get("channel").and_then(Value::as_str).unwrap_or("ops"),
         "channel": "chat",
@@ -107,7 +170,8 @@ mod tests {
                 {"at": "2026-04-01T01:00:00Z", "text": "ERROR timeout database"}
             ],
             "runbooks": books
-        })).unwrap();
+        }))
+        .unwrap();
         assert_eq!(diagnosed["timeline"].as_array().unwrap().len(), 1);
         assert_eq!(diagnosed["hypotheses"][0]["runbook"], "rb1");
         let refused = remediate(&json!({"incident_id": "i1", "runbook_step_id": "s2", "runbooks": books, "target": "api"})).unwrap();

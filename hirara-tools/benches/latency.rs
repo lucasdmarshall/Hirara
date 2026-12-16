@@ -28,6 +28,8 @@ fn main() {
     let db = std::env::temp_dir().join(format!("hirara-bench-{}.db", std::process::id()));
     let path = db.to_string_lossy().to_string();
     let _ = std::fs::remove_file(&path);
+    let mut audit = json!({"client": "North", "domain": "example.com", "records": {"spf": "v=spf1 -all", "dmarc": "v=DMARC1; p=none"}});
+    audit["scope_authorization"] = json!(hirara_tools::security_scope_authorization(&audit));
     let cases = vec![
         ("language_normalize", json!({"text": "Where is my order?"})),
         (
@@ -106,10 +108,7 @@ fn main() {
             "tls_inspect",
             json!({"pem": pem, "host": "example.com", "now": 0}),
         ),
-        (
-            "security_audit",
-            json!({"client": "North", "scope_authorization": "signed-scope", "domain": "example.com", "records": {"spf": "v=spf1 -all", "dmarc": "v=DMARC1; p=none"}}),
-        ),
+        ("security_audit", audit),
         (
             "report_build",
             json!({"template": {"queries": [{"name": "revenue", "sql": "SELECT amount FROM sales"}], "kpis": [{"name": "revenue", "query": "revenue"}]}, "results": {"revenue": {"rows": [[10], [12]]}}, "compare_to": {"revenue": {"rows": [[20]]}}}),
@@ -164,7 +163,10 @@ fn main() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("note.txt"), "hello").unwrap();
-    let (p50, p95) = percentiles("source_ingest", json!({"path": dir.join("note.txt")}));
+    let (p50, p95) = percentiles(
+        "source_ingest",
+        json!({"path": dir.join("note.txt"), "roots": [dir.to_string_lossy()]}),
+    );
     println!("source_ingest,{p50},{p95}");
     call(
         "competitor_snapshot",

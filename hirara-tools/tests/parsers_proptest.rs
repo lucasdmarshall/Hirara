@@ -56,7 +56,10 @@ fn mbox_split_survives_random_from_lines() {
         "From a@b.c Mon Jan 1\nHello\nFrom c@d.e Tue Jan 2\nSecond\n",
     )
     .unwrap();
-    let got = call("source_ingest", json!({"path": path}));
+    let got = call(
+        "source_ingest",
+        json!({"path": path, "roots": [dir.to_string_lossy()]}),
+    );
     assert!(got["items"].as_array().unwrap().len() >= 2);
     let _ = std::fs::remove_dir_all(&dir);
 }

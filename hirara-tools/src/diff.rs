@@ -21,13 +21,12 @@ pub fn run(v: &Value) -> Result<Value, String> {
         left = left.into_iter().map(|s| collapse(&s)).collect();
         right = right.into_iter().map(|s| collapse(&s)).collect();
     }
-    let changes = diff(&left, &right);
-    let same = left.iter().filter(|t| right.contains(t)).count();
+    let (changes, lcs) = diff(&left, &right);
     let denom = left.len() + right.len();
     let similarity = if denom == 0 {
         100.0
     } else {
-        (200.0 * same as f64 / denom as f64).round() / 1.0
+        (200.0 * f64::from(lcs) / denom as f64).round()
     };
     Ok(json!({
         "granularity": granularity,
@@ -70,7 +69,7 @@ fn collapse(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn diff(a: &[String], b: &[String]) -> Vec<Value> {
+fn diff(a: &[String], b: &[String]) -> (Vec<Value>, u32) {
     let n = a.len();
     let m = b.len();
     let mut dp = vec![vec![0u32; m + 1]; n + 1];
@@ -150,7 +149,8 @@ fn diff(a: &[String], b: &[String]) -> Vec<Value> {
         }
         folded.push(change.clone());
     }
-    folded
+    let lcs = if n == 0 || m == 0 { 0 } else { dp[0][0] };
+    (folded, lcs)
 }
 
 #[cfg(test)]
@@ -160,18 +160,14 @@ mod tests {
     #[test]
     fn word_change_and_move() {
         let v = run(&json!({"a": "alpha beta", "b": "beta alpha", "granularity": "word"})).unwrap();
-        assert!(v["similarity"].as_f64().unwrap() >= 99.0);
         let kinds: Vec<_> = v["changes"]
             .as_array()
             .unwrap()
             .iter()
             .map(|c| c["kind"].as_str().unwrap())
             .collect();
-        assert!(
-            kinds.contains(&"moved")
-                || kinds.is_empty()
-                || v["similarity"].as_f64().unwrap() == 100.0
-        );
+        assert!(kinds.contains(&"moved"));
+        assert!(v["similarity"].as_f64().unwrap() < 100.0);
     }
 
     #[test]

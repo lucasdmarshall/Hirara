@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use x509_parser::prelude::*;
 
 pub fn email_auth(v: &Value) -> Result<Value, String> {
-    let domain = v.get("domain").and_then(Value::as_str).ok_or("domain is required")?;
+    let domain = v
+        .get("domain")
+        .and_then(Value::as_str)
+        .ok_or("domain is required")?;
     let records = if v.get("live").and_then(Value::as_bool).unwrap_or(false) {
         live_txt(domain, v.get("dkim_selectors").and_then(Value::as_array))?
     } else {
@@ -29,11 +32,19 @@ fn check(name: &str, status: &str, detail: &str, fix: &str) -> Value {
 fn grade_spf(raw: Option<&str>) -> Value {
     match raw {
         Some(text) if text.contains("-all") => check("spf", "pass", text, ""),
-        Some(text) if text.contains("~all") || text.contains("?all") => {
-            check("spf", "warn", text, "End the SPF record with -all once every sender is listed.")
-        }
+        Some(text) if text.contains("~all") || text.contains("?all") => check(
+            "spf",
+            "warn",
+            text,
+            "End the SPF record with -all once every sender is listed.",
+        ),
         Some(text) => check("spf", "warn", text, "SPF has no all mechanism."),
-        None => check("spf", "fail", "missing", "Publish a TXT record starting with v=spf1."),
+        None => check(
+            "spf",
+            "fail",
+            "missing",
+            "Publish a TXT record starting with v=spf1.",
+        ),
     }
 }
 
@@ -42,58 +53,124 @@ fn grade_dkim(raw: Option<&str>) -> Value {
         Some(text) if text.contains("p=") && !text.contains("p=;") && !text.contains("p= ") => {
             check("dkim", "pass", text, "")
         }
-        Some(text) => check("dkim", "fail", text, "The DKIM key is empty; publish the public key or remove the selector."),
-        None => check("dkim", "fail", "missing", "Publish a DKIM TXT record for a selector you sign with."),
+        Some(text) => check(
+            "dkim",
+            "fail",
+            text,
+            "The DKIM key is empty; publish the public key or remove the selector.",
+        ),
+        None => check(
+            "dkim",
+            "fail",
+            "missing",
+            "Publish a DKIM TXT record for a selector you sign with.",
+        ),
     }
 }
 
 fn grade_dmarc(raw: Option<&str>) -> Value {
     match raw {
-        Some(text) if text.contains("p=reject") || text.contains("p=quarantine") => check("dmarc", "pass", text, ""),
-        Some(text) => check("dmarc", "warn", text, "Move p= from none to quarantine, then reject."),
-        None => check("dmarc", "fail", "missing", "Publish _dmarc TXT with v=DMARC1 and a p= policy."),
+        Some(text) if text.contains("p=reject") || text.contains("p=quarantine") => {
+            check("dmarc", "pass", text, "")
+        }
+        Some(text) => check(
+            "dmarc",
+            "warn",
+            text,
+            "Move p= from none to quarantine, then reject.",
+        ),
+        None => check(
+            "dmarc",
+            "fail",
+            "missing",
+            "Publish _dmarc TXT with v=DMARC1 and a p= policy.",
+        ),
     }
 }
 
 fn grade_sts(raw: Option<&str>) -> Value {
     match raw {
         Some(text) if text.contains("mode: enforce") => check("mta_sts", "pass", text, ""),
-        Some(text) => check("mta_sts", "warn", text, "Set mode: enforce after the policy has been tested."),
-        None => check("mta_sts", "warn", "missing", "Publish an MTA-STS policy if you want to pin outbound TLS."),
+        Some(text) => check(
+            "mta_sts",
+            "warn",
+            text,
+            "Set mode: enforce after the policy has been tested.",
+        ),
+        None => check(
+            "mta_sts",
+            "warn",
+            "missing",
+            "Publish an MTA-STS policy if you want to pin outbound TLS.",
+        ),
     }
 }
 
 fn grade_tlsrpt(raw: Option<&str>) -> Value {
     match raw {
         Some(text) if text.contains("v=TLSRPTv1") => check("tls_rpt", "pass", text, ""),
-        Some(text) => check("tls_rpt", "warn", text, "The TLS-RPT record should start with v=TLSRPTv1."),
-        None => check("tls_rpt", "warn", "missing", "Publish a TLS-RPT TXT record so senders can report failures."),
+        Some(text) => check(
+            "tls_rpt",
+            "warn",
+            text,
+            "The TLS-RPT record should start with v=TLSRPTv1.",
+        ),
+        None => check(
+            "tls_rpt",
+            "warn",
+            "missing",
+            "Publish a TLS-RPT TXT record so senders can report failures.",
+        ),
     }
 }
 
 fn live_txt(domain: &str, selectors: Option<&Vec<Value>>) -> Result<Value, String> {
     use hickory_resolver::Resolver;
-    use hickory_resolver::config::*;
-    let resolver = Resolver::new(ResolverConfig::default(), ResolverOpts::default()).map_err(|e| e.to_string())?;
-    let spf = txt(&resolver, domain)?;
-    let dmarc = txt(&resolver, &format!("_dmarc.{domain}"))?;
+    use hickory_resolver::config::ResolverConfig;
+    use hickory_resolver::net::runtime::TokioRuntimeProvider;
+    let resolver =
+        Resolver::builder_with_config(ResolverConfig::default(), TokioRuntimeProvider::default())
+            .build()
+            .map_err(|e| e.to_string())?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let spf = txt(&resolver, &runtime, domain);
+    let dmarc = txt(&resolver, &runtime, &format!("_dmarc.{domain}"));
     let selector = selectors
         .and_then(|items| items.first())
         .and_then(Value::as_str)
         .unwrap_or("default");
-    let dkim = txt(&resolver, &format!("{selector}._domainkey.{domain}"))?;
+    let dkim = txt(
+        &resolver,
+        &runtime,
+        &format!("{selector}._domainkey.{domain}"),
+    );
     Ok(json!({"spf": spf, "dmarc": dmarc, "dkim": dkim}))
 }
 
-fn txt(resolver: &hickory_resolver::Resolver, name: &str) -> Result<String, String> {
-    match resolver.txt_lookup(name) {
-        Ok(answer) => Ok(answer.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(" ")),
-        Err(_) => Ok(String::new()),
+fn txt(
+    resolver: &hickory_resolver::TokioResolver,
+    runtime: &tokio::runtime::Runtime,
+    name: &str,
+) -> String {
+    match runtime.block_on(resolver.txt_lookup(name)) {
+        Ok(answer) => answer
+            .answers()
+            .iter()
+            .map(|record| record.to_string())
+            .collect::<Vec<_>>()
+            .join(" "),
+        Err(_) => String::new(),
     }
 }
 
 pub fn tls_inspect(v: &Value) -> Result<Value, String> {
-    let pem = v.get("pem").and_then(Value::as_str).ok_or("pem is required for an offline inspection")?;
+    let pem = v
+        .get("pem")
+        .and_then(Value::as_str)
+        .ok_or("pem is required for an offline inspection")?;
     let host = v.get("host").and_then(Value::as_str).unwrap_or("");
     let der = pem_to_der(pem)?;
     let (_, cert) = X509Certificate::from_der(&der).map_err(|e| e.to_string())?;
@@ -103,7 +180,7 @@ pub fn tls_inspect(v: &Value) -> Result<Value, String> {
     let now = v.get("now").and_then(Value::as_i64).unwrap_or(0);
     let days = (not_after - now) / 86_400;
     let sans = san_names(&cert);
-    let host_ok = host.is_empty() || sans.iter().any(|s| s == host || s.strip_prefix("*.").is_some_and(|rest| host.ends_with(rest)));
+    let host_ok = host.is_empty() || sans.iter().any(|san| host_matches(host, san));
     let mut grade = "A";
     let mut notes = Vec::new();
     if days < 0 {
@@ -179,6 +256,21 @@ fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+fn host_matches(host: &str, pattern: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let pattern = pattern.trim_end_matches('.').to_ascii_lowercase();
+    if let Some(rest) = pattern.strip_prefix("*.") {
+        if rest.is_empty() || rest.contains('*') || rest.starts_with('.') {
+            return false;
+        }
+        let Some((label, parent)) = host.split_once('.') else {
+            return false;
+        };
+        return !label.is_empty() && !label.contains('.') && parent == rest;
+    }
+    host == pattern
+}
+
 fn san_names(cert: &X509Certificate) -> Vec<String> {
     let mut names = Vec::new();
     if let Ok(Some(ext)) = cert.subject_alternative_name() {
@@ -191,10 +283,39 @@ fn san_names(cert: &X509Certificate) -> Vec<String> {
     names
 }
 
+pub fn expected_scope(v: &Value) -> String {
+    let client = v.get("client").and_then(Value::as_str).unwrap_or("");
+    let domain = v.get("domain").and_then(Value::as_str).unwrap_or("");
+    let domains = csv_field(v.get("domains"));
+    let hosts = csv_field(v.get("hosts"));
+    crate::util::sha256_hex(format!("{client}\n{domain}\n{domains}\n{hosts}").as_bytes())
+}
+
+fn csv_field(value: Option<&Value>) -> String {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .unwrap_or_default()
+}
+
 pub fn audit(v: &Value) -> Result<Value, String> {
-    let scope = v.get("scope_authorization").and_then(Value::as_str).unwrap_or("");
+    let scope = v
+        .get("scope_authorization")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     if scope.trim().is_empty() {
         return Ok(json!({"error": "a signed scope authorization is required before a scan"}));
+    }
+    if scope != expected_scope(v) {
+        return Ok(
+            json!({"error": "scope authorization does not cover this client, domain and hosts"}),
+        );
     }
     let email = email_auth(v)?;
     let mut findings = Vec::new();
@@ -267,8 +388,17 @@ mod tests {
                 "mta_sts": "version: STSv1\nmode: testing",
                 "tls_rpt": "v=TLSRPTv1; rua=mailto:tls@example.com"
             }
-        })).unwrap();
-        let by_name = |n: &str| checks["checks"].as_array().unwrap().iter().find(|c| c["name"] == n).unwrap().clone();
+        }))
+        .unwrap();
+        let by_name = |n: &str| {
+            checks["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["name"] == n)
+                .unwrap()
+                .clone()
+        };
         assert_eq!(by_name("spf")["status"], "pass");
         assert_eq!(by_name("dmarc")["status"], "warn");
         let denied = audit(&json!({"domain": "example.com", "records": {}})).unwrap();

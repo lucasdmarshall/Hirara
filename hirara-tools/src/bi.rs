@@ -7,7 +7,11 @@ use serde_json::{Value, json};
 
 pub fn build(v: &Value) -> Result<Value, String> {
     let template = v.get("template").ok_or("template is required")?;
-    let queries = template.get("queries").and_then(Value::as_array).cloned().unwrap_or_default();
+    let queries = template
+        .get("queries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut log = Vec::new();
     for query in &queries {
         let sql = query.get("sql").and_then(Value::as_str).unwrap_or("");
@@ -23,13 +27,28 @@ pub fn build(v: &Value) -> Result<Value, String> {
     }
     let mut kpis = Vec::new();
     let mut anomalies = Vec::new();
-    for kpi in template.get("kpis").and_then(Value::as_array).into_iter().flatten() {
+    for kpi in template
+        .get("kpis")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         let name = kpi.get("name").and_then(Value::as_str).unwrap_or("kpi");
         let query = kpi.get("query").and_then(Value::as_str).unwrap_or(name);
-        let current = aggregate(results.get(query), kpi.get("agg").and_then(Value::as_str).unwrap_or("sum"));
-        let previous = aggregate(compare.get(query), kpi.get("agg").and_then(Value::as_str).unwrap_or("sum"));
+        let current = aggregate(
+            results.get(query),
+            kpi.get("agg").and_then(Value::as_str).unwrap_or("sum"),
+        );
+        let previous = aggregate(
+            compare.get(query),
+            kpi.get("agg").and_then(Value::as_str).unwrap_or("sum"),
+        );
         let delta = current - previous;
-        let pct = if previous.abs() < f64::EPSILON { 0.0 } else { (delta / previous * 100.0).round() };
+        let pct = if previous.abs() < f64::EPSILON {
+            0.0
+        } else {
+            (delta / previous * 100.0).round()
+        };
         if pct.abs() >= 20.0 {
             anomalies.push(json!({"kpi": name, "delta_pct": pct}));
         }
@@ -40,7 +59,9 @@ pub fn build(v: &Value) -> Result<Value, String> {
         "sections": [{"title": v.get("period").and_then(Value::as_str).unwrap_or("period"), "table": {"headers": ["KPI", "Value", "Delta %"], "rows": kpis.iter().map(|k| json!([k["name"], k["value"], k["delta_pct"]])).collect::<Vec<_>>()}, "chart": template.get("charts").and_then(Value::as_array).and_then(|c| c.first()).cloned().unwrap_or(json!({"type": "bar"}))}],
         "format": v.get("format").and_then(Value::as_str).unwrap_or("html")
     }))?;
-    Ok(json!({"kpis": kpis, "anomalies": anomalies, "html": rendered["html"], "query_log": log, "callouts": rendered["callouts"], "error": null}))
+    Ok(
+        json!({"kpis": kpis, "anomalies": anomalies, "html": rendered["html"], "query_log": log, "callouts": rendered["callouts"], "error": null}),
+    )
 }
 
 fn readonly_sql(sql: &str) -> Result<(), String> {
@@ -48,14 +69,50 @@ fn readonly_sql(sql: &str) -> Result<(), String> {
     if body.is_empty() {
         return Err("sql is required".into());
     }
-    if body.contains(';') {
-        return Err("multiple SQL statements are not allowed".into());
+    if body.to_ascii_lowercase().contains("load_extension") {
+        return Err("report queries must be read-only SELECT".into());
     }
-    let first = body.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
-    if first != "SELECT" && first != "WITH" {
+    let dialect = sqlparser::dialect::SQLiteDialect {};
+    let ast = sqlparser::parser::Parser::parse_sql(&dialect, body)
+        .map_err(|_| "report queries must be read-only SELECT".to_string())?;
+    if ast.len() != 1 || !statement_readonly(&ast[0]) {
         return Err("report queries must be read-only SELECT".into());
     }
     Ok(())
+}
+
+fn statement_readonly(stmt: &sqlparser::ast::Statement) -> bool {
+    match stmt {
+        sqlparser::ast::Statement::Query(query) => query_readonly(query),
+        _ => false,
+    }
+}
+
+fn query_readonly(query: &sqlparser::ast::Query) -> bool {
+    if let Some(with) = &query.with {
+        for cte in &with.cte_tables {
+            if !query_readonly(&cte.query) {
+                return false;
+            }
+        }
+    }
+    set_readonly(&query.body)
+}
+
+fn set_readonly(expr: &sqlparser::ast::SetExpr) -> bool {
+    match expr {
+        sqlparser::ast::SetExpr::Select(_)
+        | sqlparser::ast::SetExpr::Values(_)
+        | sqlparser::ast::SetExpr::Table(_) => true,
+        sqlparser::ast::SetExpr::Query(query) => query_readonly(query),
+        sqlparser::ast::SetExpr::SetOperation { left, right, .. } => {
+            set_readonly(left) && set_readonly(right)
+        }
+        sqlparser::ast::SetExpr::Insert(_)
+        | sqlparser::ast::SetExpr::Update(_)
+        | sqlparser::ast::SetExpr::Delete(_)
+        | sqlparser::ast::SetExpr::Merge(_) => false,
+    }
 }
 
 fn aggregate(result: Option<&Value>, agg: &str) -> f64 {
@@ -63,7 +120,17 @@ fn aggregate(result: Option<&Value>, agg: &str) -> f64 {
     let nums: Vec<f64> = rows
         .into_iter()
         .flatten()
-        .filter_map(|row| row.as_array().and_then(|cells| cells.first()).and_then(Value::as_f64).or_else(|| row.as_array().and_then(|cells| cells.first()).and_then(Value::as_i64).map(|n| n as f64)))
+        .filter_map(|row| {
+            row.as_array()
+                .and_then(|cells| cells.first())
+                .and_then(Value::as_f64)
+                .or_else(|| {
+                    row.as_array()
+                        .and_then(|cells| cells.first())
+                        .and_then(Value::as_i64)
+                        .map(|n| n as f64)
+                })
+        })
         .collect();
     match agg {
         "count" => nums.len() as f64,
@@ -72,18 +139,33 @@ fn aggregate(result: Option<&Value>, agg: &str) -> f64 {
 }
 
 pub fn deliver(v: &Value) -> Result<Value, String> {
-    let recipients = v.get("recipients").and_then(Value::as_array).ok_or("recipients must be a list")?;
-    let message = v.get("message").and_then(Value::as_str).unwrap_or("Report attached");
+    let recipients = v
+        .get("recipients")
+        .and_then(Value::as_array)
+        .ok_or("recipients must be a list")?;
+    let message = v
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("Report attached");
     let previews: Vec<Value> = recipients.iter().map(|to| {
         notify::run(&json!({"to": to.as_str().unwrap_or(""), "subject": "Report", "body": message, "connector": v.get("connector").and_then(Value::as_str).unwrap_or("mail")})).unwrap_or(json!({}))
     }).collect();
-    let calls: Vec<Value> = recipients.iter().map(|to| json!({"to": to, "message": message})).collect();
+    let calls: Vec<Value> = recipients
+        .iter()
+        .map(|to| json!({"to": to, "message": message}))
+        .collect();
     let refs: Vec<(&str, &Value)> = calls.iter().map(|call| ("report_deliver", call)).collect();
     let digest = batch_digest(&refs);
-    if v.get("confirm").and_then(Value::as_bool) != Some(true) || v.get("preview_token").and_then(Value::as_str) != Some(digest.as_str()) {
-        return Ok(json!({"status": "preview", "preview_token": digest, "previews": previews, "error": null}));
+    if v.get("confirm").and_then(Value::as_bool) != Some(true)
+        || v.get("preview_token").and_then(Value::as_str) != Some(digest.as_str())
+    {
+        return Ok(
+            json!({"status": "preview", "preview_token": digest, "previews": previews, "error": null}),
+        );
     }
-    Ok(json!({"status": "delivered", "batch_hash": digest, "connector_call": {"tool": "connector_call", "args": {"action": "deliver_report", "recipients": recipients}}, "error": null}))
+    Ok(
+        json!({"status": "delivered", "batch_hash": digest, "connector_call": {"tool": "connector_call", "args": {"action": "deliver_report", "recipients": recipients}}, "error": null}),
+    )
 }
 
 #[cfg(test)]
@@ -103,7 +185,8 @@ mod tests {
         assert_eq!(report["kpis"][0]["value"], 120.0);
         assert_eq!(report["anomalies"][0]["kpi"], "revenue");
         assert!(!report["query_log"].as_array().unwrap().is_empty());
-        let preview = deliver(&json!({"recipients": ["cfo@example.com"], "message": "Weekly"})).unwrap();
+        let preview =
+            deliver(&json!({"recipients": ["cfo@example.com"], "message": "Weekly"})).unwrap();
         assert_eq!(preview["status"], "preview");
     }
 }

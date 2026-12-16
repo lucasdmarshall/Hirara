@@ -157,7 +157,10 @@ fn source_ingest_drops_zip_slip_entries() {
         .unwrap();
     writer.write_all(b"safe").unwrap();
     writer.finish().unwrap();
-    let listed = call("source_ingest", json!({"path": zip_path}));
+    let listed = call(
+        "source_ingest",
+        json!({"path": zip_path, "roots": [dir.to_string_lossy()]}),
+    );
     let items = listed["items"].as_array().unwrap();
     assert!(
         items
@@ -227,7 +230,6 @@ fn extra_secret_field_is_not_copied_into_the_send_payload() {
 }
 
 #[test]
-#[ignore = "finding: incident_remediate binds incident, step id and target, not the action string"]
 fn remediate_token_binds_the_action() {
     let books =
         json!([{"id": "rb", "steps": [{"id": "s1", "action": "restart_pool", "allow": true}]}]);
@@ -249,7 +251,6 @@ fn remediate_token_binds_the_action() {
 }
 
 #[test]
-#[ignore = "finding: notify_send hashes channel/to/subject/body only, so a preview token still sends if connector changes"]
 fn preview_token_binds_the_connector() {
     let preview = call(
         "notify_send",
@@ -267,7 +268,6 @@ fn preview_token_binds_the_connector() {
 }
 
 #[test]
-#[ignore = "finding: report_build treats any WITH as read-only, including a data-modifying CTE"]
 fn report_build_blocks_write_cte_and_load_extension() {
     for sql in [
         "WITH d AS (INSERT INTO sales(amount) VALUES (1) RETURNING amount) SELECT amount FROM d",
@@ -285,7 +285,6 @@ fn report_build_blocks_write_cte_and_load_extension() {
 }
 
 #[test]
-#[ignore = "finding: source_ingest has no root allowlist, so path can be any readable file"]
 fn source_ingest_rejects_paths_outside_roots() {
     let got = call(
         "source_ingest",
@@ -295,7 +294,6 @@ fn source_ingest_rejects_paths_outside_roots() {
 }
 
 #[test]
-#[ignore = "finding: competitor_snapshot echoes unsanitized URLs into needs_fetch for web_fetch"]
 fn competitor_snapshot_rejects_link_local_urls() {
     let db = std::env::temp_dir().join(format!("hirara-ssrf-{}.db", std::process::id()));
     let got = call(
@@ -310,7 +308,6 @@ fn competitor_snapshot_rejects_link_local_urls() {
 }
 
 #[test]
-#[ignore = "finding: a page quote that contains the candidate name is copied into the profile"]
 fn resume_evidence_cannot_carry_the_sealed_name() {
     let got = call(
         "resume_intake",
@@ -323,7 +320,6 @@ fn resume_evidence_cannot_carry_the_sealed_name() {
 }
 
 #[test]
-#[ignore = "finding: SAN *.example.com matches notexample.com because ends_with is not label-bounded"]
 fn tls_wildcard_does_not_match_a_different_registrable_name() {
     let key = rcgen::KeyPair::generate().unwrap();
     let mut params = rcgen::CertificateParams::new(vec!["*.example.com".into()]).unwrap();

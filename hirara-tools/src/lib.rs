@@ -16,11 +16,14 @@ mod report;
 mod retail;
 mod security;
 mod snapshot;
+mod ssrf;
 mod support;
 mod util;
 
 use pyo3::prelude::*;
 use serde_json::{Value, json};
+
+pub use security::expected_scope as security_scope_authorization;
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
     let action = request

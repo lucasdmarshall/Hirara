@@ -8,9 +8,9 @@ Read-only composites are `ingest` when they read caller content, and `read` when
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `source_ingest` | ingest | path, since, dedupe_db, texts | deduped items with route, sha256, text | `pdf_read`, `ocr_read`, `office_read`, `email_read` when `needs_reader` is set. Those readers are the existing parsers; this tool only routes and dedupes. Plain text and mbox splitting stay in Rust. |
+| `source_ingest` | ingest | path, roots, since, dedupe_db, texts | deduped items with route, sha256, text | `pdf_read`, `ocr_read`, `office_read`, `email_read` when `needs_reader` is set. Those readers are the existing parsers; this tool only routes and dedupes. Plain text and mbox splitting stay in Rust. `roots` is required; a path is read only after it resolves inside one of those directories. |
 | `monitor_job` | write | name, tool, args, cron or interval_secs, db | next run, due runs, history | None. The caller executes the named tool and posts the result back. |
-| `notify_send` | irreversible | channel, to, subject, body, then confirm and preview_token | preview, then a `connector_call` payload | None. Delivery is the existing `connector_call`. |
+| `notify_send` | irreversible | channel, to, subject, body, connector, then confirm and preview_token | preview, then a `connector_call` payload | None. Delivery is the existing `connector_call`. The preview token covers the connector as well as the message. |
 | `record_match` | read | left, right, fields, tolerances, threshold | matches, mismatches, unmatched, confidence | None. |
 | `snapshot_store` | write | db, name, payload, or op history/diff | version, history, key diff | None. |
 | `report_render` | read | title, brand, sections, format | HTML, plus callouts | `chart_render` and `html_to_pdf` when a section has a chart or format is pdf. Layout stays in Rust. |
@@ -41,7 +41,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 |---|---|---|---|---|
 | `email_auth_check` | egress | domain, records or live, dkim selectors | pass/warn/fail and a fix per check | None. Live TXT lookup uses `hickory-resolver`. Tests pass the records in. |
 | `tls_inspect` | egress | pem, host, now | subject, issuer, SANs, days to expiry, grade | None. Parsing uses `x509-parser`. A live handshake is not required for the grade. |
-| `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. The scan refuses to run without the scope string. |
+| `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. `scope_authorization` must be the sha256 of `client`, `domain`, `domains` and `hosts`. The hub still requires approval because the tool is irreversible. |
 
 ## Meeting and call QA
 
@@ -55,7 +55,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `resume_intake` | ingest | resumes with extracted text | anonymized profile, sealed name/photo/age/gender, evidence with page refs | `pdf_read` or `office_read` when the text is missing. Ranking never sees the sealed fields. |
+| `resume_intake` | ingest | resumes with extracted text | anonymized profile, sealed name/photo/age/gender, evidence with page refs | `pdf_read` or `office_read` when the text is missing. Ranking never sees the sealed fields. Those values are also stripped from evidence quotes. |
 | `resume_shortlist` | read | profiles, rubric must-haves and weights | ranked, borderline, review, fairness note | None. A parse failure is review, never a rejection. |
 | `interview_schedule` | irreversible | shortlist, panel, duration, window, timezone, busy | proposed slots and draft invites, then bookings | Draft invites go through `notify_send`. Booking is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
 
@@ -70,14 +70,14 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a URL and no text. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
+| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a public http(s) URL and no text. Link-local, private, and loopback hosts are not emitted. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
 | `competitor_diff_report` | read | db, competitor, threshold, format | changes above the threshold, HTML, chart callout | `report_render` builds the digest. `chart_render` draws the trend when format asks for it. |
 
 ## BI
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `report_build` | read | template of named SELECT queries, results, compare_to, period, format | KPI deltas, anomaly notes, HTML, query log | `database_query` runs the SQL. This tool rejects anything that is not a single read-only SELECT. `report_render` and `chart_render` draw the page. |
+| `report_build` | read | template of named SELECT queries, results, compare_to, period, format | KPI deltas, anomaly notes, HTML, query log | `database_query` runs the SQL. This tool parses the statement and accepts only a read-only SELECT, including a WITH whose every part is a SELECT. `report_render` and `chart_render` draw the page. |
 | `report_deliver` | irreversible | recipients, message, connector, preview token | preview, then delivery status | Each preview is `notify_send`. The send is `connector_call`. The batch hash is `batch_digest`. |
 
 ## Ops
@@ -85,7 +85,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
 | `incident_diagnose` | ingest | events, since, runbooks | timeline, ranked hypotheses, matching steps | None. Logs are passed in. `application_logs` can supply them. |
-| `incident_remediate` | irreversible | incident_id, runbook_step_id, target, verify_checks, rollback_step_id | preview, then before/after, verification, rollback suggestion | None. A step that carries a `command` is refused. Only `allow: true` steps run. |
+| `incident_remediate` | irreversible | incident_id, runbook_step_id, target, verify_checks, rollback_step_id | preview, then before/after, verification, rollback suggestion | None. A step that carries a `command` is refused. Only `allow: true` steps run. The preview token covers the step action. |
 | `incident_alert` | irreversible | incident_id, channel, severity, message | preview, then send | `notify_send` renders and sends. The channel is `connector_call`. |
 
 ## Retail

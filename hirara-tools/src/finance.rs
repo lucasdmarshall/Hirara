@@ -4,7 +4,10 @@ use crate::util::{open_db, sha256_hex};
 use serde_json::{Value, json};
 
 pub fn intake(v: &Value) -> Result<Value, String> {
-    let invoices = v.get("invoices").and_then(Value::as_array).ok_or("invoices must be a list")?;
+    let invoices = v
+        .get("invoices")
+        .and_then(Value::as_array)
+        .ok_or("invoices must be a list")?;
     let db = v.get("dedupe_db").and_then(Value::as_str);
     let conn = db.map(open_db).transpose()?;
     if let Some(conn) = &conn {
@@ -27,7 +30,7 @@ pub fn intake(v: &Value) -> Result<Value, String> {
         if let Some(conn) = &conn {
             let key = format!("{}|{}|{}", parsed.supplier, parsed.number, parsed.total);
             let known: Result<(String,), _> = conn.query_row(
-                "SELECT sha256 FROM invoices WHERE sha256 = ?1 OR (supplier = ?2 AND number = ?3 AND total = ?4)",
+                "SELECT sha256 FROM invoices WHERE sha256 = ?1 OR (?2 != '' AND ?3 != '' AND ?4 != '' AND supplier = ?2 AND number = ?3 AND total = ?4)",
                 (&hash, &parsed.supplier, &parsed.number, &parsed.total),
                 |row| Ok((row.get(0)?,)),
             );
@@ -73,13 +76,18 @@ fn parse_invoice(text: &str) -> Parsed {
     let bank = field(text, "Bank");
     let mut lines = Vec::new();
     for line in text.lines() {
-        let Some(rest) = line.strip_prefix("Item:") else { continue };
+        let Some(rest) = line.strip_prefix("Item:") else {
+            continue;
+        };
         let parts: Vec<&str> = rest.split('|').map(str::trim).collect();
         if parts.len() == 3 {
             lines.push(json!({"description": parts[0], "qty": parts[1], "price": parts[2]}));
         }
     }
-    let found = [&supplier, &number, &total, &bank].iter().filter(|s| !s.is_empty()).count();
+    let found = [&supplier, &number, &total, &bank]
+        .iter()
+        .filter(|s| !s.is_empty())
+        .count();
     Parsed {
         supplier,
         number,
@@ -98,21 +106,46 @@ fn field(text: &str, label: &str) -> String {
 }
 
 pub fn match_po(v: &Value) -> Result<Value, String> {
-    let invoices = v.get("invoices").and_then(Value::as_array).ok_or("invoices must be a list")?;
-    let pos = v.get("purchase_orders").and_then(Value::as_array).ok_or("purchase_orders must be a list")?;
-    let total_tol = v.get("total_tolerance").and_then(Value::as_f64).unwrap_or(0.01);
+    let invoices = v
+        .get("invoices")
+        .and_then(Value::as_array)
+        .ok_or("invoices must be a list")?;
+    let pos = v
+        .get("purchase_orders")
+        .and_then(Value::as_array)
+        .ok_or("purchase_orders must be a list")?;
+    let total_tol = v
+        .get("total_tolerance")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.01);
     let mut matched = Vec::new();
     let mut mismatch = Vec::new();
     let mut no_po = Vec::new();
     for invoice in invoices {
-        let supplier = invoice.get("supplier").and_then(Value::as_str).unwrap_or("");
-        let po = pos.iter().find(|po| po.get("supplier").and_then(Value::as_str) == Some(supplier));
+        let supplier = invoice
+            .get("supplier")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let invoice_total = invoice
+            .get("total")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<f64>().ok())
+            .unwrap_or(0.0);
+        let po = pos
+            .iter()
+            .filter(|po| po.get("supplier").and_then(Value::as_str) == Some(supplier))
+            .min_by(|a, b| {
+                let da =
+                    (invoice_total - a.get("total").and_then(Value::as_f64).unwrap_or(0.0)).abs();
+                let db =
+                    (invoice_total - b.get("total").and_then(Value::as_f64).unwrap_or(0.0)).abs();
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            });
         let Some(po) = po else {
             no_po.push(invoice.clone());
             continue;
         };
         let mut diffs = Vec::new();
-        let invoice_total = invoice.get("total").and_then(Value::as_str).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
         let po_total = po.get("total").and_then(Value::as_f64).unwrap_or(0.0);
         if (invoice_total - po_total).abs() > total_tol {
             diffs.push(json!({"field": "total", "invoice": invoice_total, "po": po_total}));
@@ -140,7 +173,11 @@ pub fn match_po(v: &Value) -> Result<Value, String> {
 }
 
 pub fn post(v: &Value) -> Result<Value, String> {
-    let matches = v.get("matches").and_then(Value::as_array).cloned().unwrap_or_default();
+    let matches = v
+        .get("matches")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let dry = v.get("dry_run").and_then(Value::as_bool).unwrap_or(true);
     let drafts: Vec<Value> = matches
         .iter()
@@ -150,12 +187,20 @@ pub fn post(v: &Value) -> Result<Value, String> {
             "amount": m.get("ledger").and_then(|l| l.get("amount")).cloned().unwrap_or(json!(0)),
         }))
         .collect();
-    let token = sha256_hex(serde_json::to_string(&drafts).unwrap_or_default().as_bytes());
+    let token = sha256_hex(
+        serde_json::to_string(&drafts)
+            .unwrap_or_default()
+            .as_bytes(),
+    );
     if dry {
-        return Ok(json!({"status": "draft", "entries": drafts, "preview_token": token, "error": null}));
+        return Ok(
+            json!({"status": "draft", "entries": drafts, "preview_token": token, "error": null}),
+        );
     }
     if v.get("preview_token").and_then(Value::as_str) != Some(token.as_str()) {
-        return Ok(json!({"status": "draft", "entries": drafts, "preview_token": token, "error": "preview token does not match the draft entries"}));
+        return Ok(
+            json!({"status": "draft", "entries": drafts, "preview_token": token, "error": "preview token does not match the draft entries"}),
+        );
     }
     Ok(json!({
         "status": "posted",
@@ -176,18 +221,27 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hirara-ap-{}.db", std::process::id()));
         let db = dir.to_string_lossy().to_string();
         let _ = std::fs::remove_file(&db);
-        let text = "Supplier: Acme\nInvoice: INV-9\nTotal: 120.00\nBank: 111\nItem: Widgets | 2 | 50.00\n";
-        let first = intake(&json!({"dedupe_db": db, "invoices": [{"id": "a", "text": text}]})).unwrap();
+        let text =
+            "Supplier: Acme\nInvoice: INV-9\nTotal: 120.00\nBank: 111\nItem: Widgets | 2 | 50.00\n";
+        let first =
+            intake(&json!({"dedupe_db": db, "invoices": [{"id": "a", "text": text}]})).unwrap();
         assert_eq!(first["invoices"][0]["number"], "INV-9");
         assert!(first["invoices"][0]["confidence"].as_f64().unwrap() > 0.9);
-        let again = intake(&json!({"dedupe_db": db, "invoices": [{"id": "b", "text": text}]})).unwrap();
+        let again =
+            intake(&json!({"dedupe_db": db, "invoices": [{"id": "b", "text": text}]})).unwrap();
         assert!(again["invoices"][0]["duplicate_of"].is_string());
         let matched = match_po(&json!({
             "invoices": first["invoices"],
             "purchase_orders": [{"po": "PO-1", "supplier": "Acme", "total": 100.0, "bank": "999", "account": "6100"}]
         })).unwrap();
         assert_eq!(matched["mismatch"].as_array().unwrap().len(), 1);
-        assert!(matched["mismatch"][0]["risk_flags"].as_array().unwrap().iter().any(|f| f == "bank details changed"));
+        assert!(
+            matched["mismatch"][0]["risk_flags"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f == "bank details changed")
+        );
         let draft = post(&json!({"matches": matched["mismatch"], "dry_run": true})).unwrap();
         assert_eq!(draft["status"], "draft");
         let _ = std::fs::remove_file(&db);

@@ -4,21 +4,45 @@ use crate::snapshot;
 use serde_json::{Value, json};
 
 pub fn snapshot_one(v: &Value) -> Result<Value, String> {
-    let db = v.get("db").and_then(Value::as_str).ok_or("db is required")?;
-    let at = v.get("at").and_then(Value::as_str).unwrap_or("2026-04-01T00:00:00Z");
-    let competitors = v.get("competitors").and_then(Value::as_array).ok_or("competitors must be a list")?;
-    let news = v.get("news").and_then(Value::as_array).cloned().unwrap_or_default();
+    let db = v
+        .get("db")
+        .and_then(Value::as_str)
+        .ok_or("db is required")?;
+    let at = v
+        .get("at")
+        .and_then(Value::as_str)
+        .unwrap_or("2026-04-01T00:00:00Z");
+    let competitors = v
+        .get("competitors")
+        .and_then(Value::as_array)
+        .ok_or("competitors must be a list")?;
+    let news = v
+        .get("news")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut stored = Vec::new();
     for competitor in competitors {
-        let name = competitor.get("name").and_then(Value::as_str).unwrap_or("competitor");
-        let pages = competitor.get("pages").and_then(Value::as_array).cloned().unwrap_or_default();
+        let name = competitor
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("competitor");
+        let pages = competitor
+            .get("pages")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         let mut prices = Vec::new();
         let mut features = Vec::new();
         let mut missing = Vec::new();
         for page in &pages {
             let text = page.get("text").and_then(Value::as_str).unwrap_or("");
             if text.is_empty() {
-                missing.push(page.get("url").cloned().unwrap_or(Value::Null));
+                match page.get("url").and_then(Value::as_str) {
+                    Some(url) if crate::ssrf::public_http_url(url) => missing.push(json!(url)),
+                    Some(_) => {}
+                    None => missing.push(Value::Null),
+                }
                 continue;
             }
             for token in text.split_whitespace() {
@@ -37,25 +61,42 @@ pub fn snapshot_one(v: &Value) -> Result<Value, String> {
                 }
             }
         }
-        let related: Vec<Value> = news.iter().filter(|item| item.get("competitor").and_then(Value::as_str) == Some(name)).cloned().collect();
+        let related: Vec<Value> = news
+            .iter()
+            .filter(|item| item.get("competitor").and_then(Value::as_str) == Some(name))
+            .cloned()
+            .collect();
         let payload = json!({"prices": prices, "features": features, "news": related});
         let saved = snapshot::run(&json!({"db": db, "name": name, "at": at, "payload": payload}))?;
         stored.push(json!({"name": name, "version": saved["version"], "prices": prices, "features": features, "news": related, "needs_fetch": missing}));
     }
-    Ok(json!({"snapshots": stored, "callouts": [{"tool": "web_fetch", "why": "pages without text"}], "error": null}))
+    Ok(
+        json!({"snapshots": stored, "callouts": [{"tool": "web_fetch", "why": "pages without text"}], "error": null}),
+    )
 }
 
 pub fn diff_report(v: &Value) -> Result<Value, String> {
-    let db = v.get("db").and_then(Value::as_str).ok_or("db is required")?;
-    let name = v.get("competitor").and_then(Value::as_str).ok_or("competitor is required")?;
+    let db = v
+        .get("db")
+        .and_then(Value::as_str)
+        .ok_or("db is required")?;
+    let name = v
+        .get("competitor")
+        .and_then(Value::as_str)
+        .ok_or("competitor is required")?;
     let history = snapshot::run(&json!({"op": "history", "db": db, "name": name}))?;
     let versions = history["versions"].as_array().cloned().unwrap_or_default();
     if versions.len() < 2 {
         return Ok(json!({"error": "need two stored snapshots", "history": versions}));
     }
-    let from = versions[versions.len() - 2]["version"].as_i64().unwrap_or(1);
-    let to = versions[versions.len() - 1]["version"].as_i64().unwrap_or(2);
-    let diff = snapshot::run(&json!({"op": "diff", "db": db, "name": name, "from": from, "to": to}))?;
+    let from = versions[versions.len() - 2]["version"]
+        .as_i64()
+        .unwrap_or(1);
+    let to = versions[versions.len() - 1]["version"]
+        .as_i64()
+        .unwrap_or(2);
+    let diff =
+        snapshot::run(&json!({"op": "diff", "db": db, "name": name, "from": from, "to": to}))?;
     let threshold = v.get("threshold").and_then(Value::as_f64).unwrap_or(0.0);
     let changes: Vec<Value> = diff["changes"]
         .as_array()
@@ -69,7 +110,9 @@ pub fn diff_report(v: &Value) -> Result<Value, String> {
         "sections": [{"title": "Changes", "body": format!("{} keys changed", changes.len()), "chart": {"type": "line", "series": [from, to]}}],
         "format": v.get("format").and_then(Value::as_str).unwrap_or("html")
     }))?;
-    Ok(json!({"from": from, "to": to, "changes": changes, "html": rendered["html"], "callouts": rendered["callouts"], "error": null}))
+    Ok(
+        json!({"from": from, "to": to, "changes": changes, "html": rendered["html"], "callouts": rendered["callouts"], "error": null}),
+    )
 }
 
 fn price_amount(value: Option<&Value>) -> Option<f64> {
@@ -98,7 +141,8 @@ mod tests {
         let page = "Pro $12/month\nFeature: SSO";
         snapshot_one(&json!({"db": db, "at": "2026-04-01T00:00:00Z", "competitors": [{"name": "Acme", "pages": [{"url": "https://acme.example", "text": page}]}], "news": [{"competitor": "Acme", "title": "launch"}]})).unwrap();
         snapshot_one(&json!({"db": db, "at": "2026-05-01T00:00:00Z", "competitors": [{"name": "Acme", "pages": [{"url": "https://acme.example", "text": "Pro $18/month\nFeature: SSO"}]}]})).unwrap();
-        let report = diff_report(&json!({"db": db, "competitor": "Acme", "threshold": 1.0})).unwrap();
+        let report =
+            diff_report(&json!({"db": db, "competitor": "Acme", "threshold": 1.0})).unwrap();
         assert!(!report["changes"].as_array().unwrap().is_empty());
         assert!(report["html"].as_str().unwrap().contains("Acme"));
         let _ = std::fs::remove_file(&db);

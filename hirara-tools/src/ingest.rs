@@ -4,7 +4,7 @@ use crate::util::{open_db, sha256_hex};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 pub fn run(v: &Value) -> Result<Value, String> {
@@ -14,9 +14,29 @@ pub fn run(v: &Value) -> Result<Value, String> {
         .ok_or("path is required")?;
     let since = v.get("since").and_then(Value::as_str);
     let texts = v.get("texts").cloned().unwrap_or(json!({}));
+    let roots: Vec<PathBuf> = v
+        .get("roots")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|r| r.as_str().map(PathBuf::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    if roots.is_empty() {
+        return Err("roots is required".into());
+    }
     let mut items = Vec::new();
     let mut seen_here = std::collections::HashSet::new();
-    collect(Path::new(path), Path::new(path), since, &texts, &mut items)?;
+    collect(
+        Path::new(path),
+        Path::new(path),
+        since,
+        &texts,
+        &roots,
+        &mut items,
+    )?;
     let db = v.get("dedupe_db").and_then(Value::as_str);
     let mut duplicates = 0;
     if let Some(db) = db {
@@ -57,18 +77,33 @@ pub fn run(v: &Value) -> Result<Value, String> {
     }))
 }
 
+fn allowed(path: &Path, roots: &[PathBuf]) -> Result<(), String> {
+    let canon = path.canonicalize().map_err(|e| e.to_string())?;
+    if roots.iter().any(|root| {
+        root.canonicalize()
+            .ok()
+            .is_some_and(|root| canon.starts_with(&root))
+    }) {
+        Ok(())
+    } else {
+        Err("path is outside the allowed roots".into())
+    }
+}
+
 fn collect(
     root: &Path,
     current: &Path,
     since: Option<&str>,
     texts: &Value,
+    roots: &[PathBuf],
     out: &mut Vec<Value>,
 ) -> Result<(), String> {
+    allowed(current, roots)?;
     let meta = fs::metadata(current).map_err(|e| e.to_string())?;
     if meta.is_dir() {
         for entry in fs::read_dir(current).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
-            collect(root, &entry.path(), since, texts, out)?;
+            collect(root, &entry.path(), since, texts, roots, out)?;
         }
         return Ok(());
     }
@@ -158,7 +193,7 @@ fn collect_zip(
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|e| e.to_string())?.replace('\\', "/");
         if name.split('/').any(|p| p == "..") || name.starts_with('/') {
             continue;
         }
@@ -245,6 +280,7 @@ mod tests {
         let db = dir.join("dedupe.db");
         let v = run(&json!({
             "path": dir.to_string_lossy(),
+            "roots": [dir.to_string_lossy()],
             "dedupe_db": db.to_string_lossy(),
             "texts": {"scan.pdf": "Invoice 1"}
         }))
@@ -258,8 +294,12 @@ mod tests {
             .unwrap();
         assert_eq!(pdf["text"], "Invoice 1");
         assert_eq!(pdf["needs_reader"], "pdf_read");
-        let again = run(&json!({"path": dir.to_string_lossy(), "dedupe_db": db.to_string_lossy()}))
-            .unwrap();
+        let again = run(&json!({
+            "path": dir.to_string_lossy(),
+            "roots": [dir.to_string_lossy()],
+            "dedupe_db": db.to_string_lossy()
+        }))
+        .unwrap();
         assert_eq!(again["duplicates"], 2);
         let _ = fs::remove_dir_all(&dir);
     }

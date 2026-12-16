@@ -14,7 +14,17 @@ pub fn run(v: &Value) -> Result<Value, String> {
         .get("body")
         .and_then(Value::as_str)
         .ok_or("body is required")?;
-    let payload = json!({"channel": channel, "to": to, "subject": subject, "body": body});
+    let connector_name = v
+        .get("connector")
+        .and_then(Value::as_str)
+        .unwrap_or("outbound");
+    let payload = json!({
+        "channel": channel,
+        "to": to,
+        "subject": subject,
+        "body": body,
+        "connector": connector_name
+    });
     let token = sha256_hex(payload.to_string().as_bytes());
     let preview = format!("To: {to}\nChannel: {channel}\nSubject: {subject}\n\n{body}");
     let confirm = v.get("confirm").and_then(Value::as_bool).unwrap_or(false);
@@ -30,7 +40,7 @@ pub fn run(v: &Value) -> Result<Value, String> {
     let connector = json!({
         "tool": "connector_call",
         "args": {
-            "connector": v.get("connector").and_then(Value::as_str).unwrap_or("outbound"),
+            "connector": connector_name,
             "action": "send",
             "channel": channel,
             "to": to,

@@ -1,6 +1,7 @@
-//! English, Unicode Burmese, and Zawgyi. The Zawgyi tell used here is the
-//! e-vowel sign (U+1031) sitting before its consonant. Unicode puts that sign
-//! after the consonant cluster. Conversion moves it.
+//! English, Unicode Burmese, and Zawgyi. Zawgyi is the e-vowel (U+1031) before
+//! its consonant, or a code point Zawgyi uses in the extended block. Unicode
+//! puts that vowel after the consonant. Conversion moves only that vowel.
+//! A string with both ASCII letters and Myanmar is mixed.
 use serde_json::{Value, json};
 
 pub fn run(v: &Value) -> Result<Value, String> {
@@ -12,7 +13,12 @@ pub fn run(v: &Value) -> Result<Value, String> {
         text.to_string()
     };
     Ok(json!({
-        "language": if script == "english" { "en" } else if script == "empty" { "und" } else { "my" },
+        "language": match script {
+            "english" => "en",
+            "empty" => "und",
+            "mixed" => "mul",
+            _ => "my",
+        },
         "script": script,
         "text": normalized,
         "changed": normalized != text,
@@ -25,10 +31,14 @@ pub fn detect(text: &str) -> &'static str {
         return "empty";
     }
     let myanmar = text.chars().any(is_myanmar);
+    let latin = text.chars().any(|c| c.is_ascii_alphabetic());
     if !myanmar {
         return "english";
     }
-    if is_zawgyi(text) { "zawgyi" } else { "unicode" }
+    if is_zawgyi(text) {
+        return "zawgyi";
+    }
+    if latin { "mixed" } else { "unicode" }
 }
 
 fn is_myanmar(c: char) -> bool {
@@ -44,6 +54,9 @@ fn is_zawgyi(text: &str) -> bool {
     chars
         .windows(2)
         .any(|w| w[0] == '\u{1031}' && is_consonant(w[1]))
+        || chars
+            .iter()
+            .any(|c| matches!(c, '\u{1033}' | '\u{1034}' | '\u{1050}'..='\u{109F}'))
 }
 
 pub fn zawgyi_to_unicode(text: &str) -> String {
@@ -79,6 +92,8 @@ mod tests {
     fn detects_and_converts() {
         assert_eq!(detect("invoice 12"), "english");
         assert_eq!(detect("မင်္ဂလာပါ"), "unicode");
+        assert_eq!(detect("order မင်္ဂလာပါ"), "mixed");
+        assert_eq!(detect("\u{1033}"), "zawgyi");
         let zawgyi = "\u{1031}\u{1019}";
         assert_eq!(detect(zawgyi), "zawgyi");
         assert_eq!(zawgyi_to_unicode(zawgyi), "\u{1019}\u{1031}");
