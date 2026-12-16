@@ -1179,6 +1179,68 @@ class Client:
     def wait_until(self, **extra) -> dict:
         return self.call("wait_until", dict(extra))
 
+    # --- scenario tools (hiraratools) ---
+
+    def source_ingest(self, **extra) -> dict:
+        return self.call("source_ingest", dict(extra))
+
+    def monitor_job(self, **extra) -> dict:
+        return self.call("monitor_job", dict(extra))
+
+    def notify_send(self, **extra) -> dict:
+        return self.call("notify_send", dict(extra))
+
+    def record_match(self, **extra) -> dict:
+        return self.call("record_match", dict(extra))
+
+    def snapshot_store(self, **extra) -> dict:
+        return self.call("snapshot_store", dict(extra))
+
+    def report_render(self, **extra) -> dict:
+        return self.call("report_render", dict(extra))
+
+    def language_normalize(self, **extra) -> dict:
+        return self.call("language_normalize", dict(extra))
+
+    def text_diff(self, **extra) -> dict:
+        return self.call("text_diff", dict(extra))
+
+    def invoice_intake(self, **extra) -> dict:
+        return self.call("invoice_intake", dict(extra))
+
+    def invoice_match_po(self, **extra) -> dict:
+        return self.call("invoice_match_po", dict(extra))
+
+    def invoice_post_accounting(self, **extra) -> dict:
+        return self.call("invoice_post_accounting", dict(extra))
+
+    def support_ingest(self, **extra) -> dict:
+        return self.call("support_ingest", dict(extra))
+
+    def support_triage(self, **extra) -> dict:
+        return self.call("support_triage", dict(extra))
+
+    def support_reply_send(self, **extra) -> dict:
+        return self.call("support_reply_send", dict(extra))
+
+    def email_auth_check(self, **extra) -> dict:
+        return self.call("email_auth_check", dict(extra))
+
+    def tls_inspect(self, **extra) -> dict:
+        return self.call("tls_inspect", dict(extra))
+
+    def security_audit(self, **extra) -> dict:
+        return self.call("security_audit", dict(extra))
+
+    def recording_transcribe(self, **extra) -> dict:
+        return self.call("recording_transcribe", dict(extra))
+
+    def call_qa_score(self, **extra) -> dict:
+        return self.call("call_qa_score", dict(extra))
+
+    def action_tracker(self, **extra) -> dict:
+        return self.call("action_tracker", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1322,6 +1384,27 @@ memory = _delegate("memory")
 ask_human = _delegate("ask_human")
 schedule = _delegate("schedule")
 wait_until = _delegate("wait_until")
+
+source_ingest = _delegate("source_ingest")
+monitor_job = _delegate("monitor_job")
+notify_send = _delegate("notify_send")
+record_match = _delegate("record_match")
+snapshot_store = _delegate("snapshot_store")
+report_render = _delegate("report_render")
+language_normalize = _delegate("language_normalize")
+text_diff = _delegate("text_diff")
+invoice_intake = _delegate("invoice_intake")
+invoice_match_po = _delegate("invoice_match_po")
+invoice_post_accounting = _delegate("invoice_post_accounting")
+support_ingest = _delegate("support_ingest")
+support_triage = _delegate("support_triage")
+support_reply_send = _delegate("support_reply_send")
+email_auth_check = _delegate("email_auth_check")
+tls_inspect = _delegate("tls_inspect")
+security_audit = _delegate("security_audit")
+recording_transcribe = _delegate("recording_transcribe")
+call_qa_score = _delegate("call_qa_score")
+action_tracker = _delegate("action_tracker")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")
