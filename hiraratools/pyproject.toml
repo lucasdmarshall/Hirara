@@ -1,0 +1,29 @@
+[project]
+name = "hiraratools"
+version = "0.1.0"
+description = "Scenario tools. The logic is the hirara-tools Rust crate."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = []
+
+[project.optional-dependencies]
+service = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
+mcp = ["mcp>=2.3,<3"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+hiraratools-mcp = "hiraratools.mcp_server:main"
+
+[project.entry-points."hirara.backends"]
+hiraratools = "hiraratools.tools"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -91,6 +91,13 @@ pub fn digest(tool: &str, args: &Value) -> String {
     hex::encode(Sha256::digest(canonical(&body).as_bytes()))
 }
 
+/// A batch approval is bound to the ordered list of per-call digests, not to
+/// a looser description of the batch.
+pub fn batch_digest(calls: &[(&str, &Value)]) -> String {
+    let parts: Vec<String> = calls.iter().map(|(tool, args)| digest(tool, args)).collect();
+    hex::encode(Sha256::digest(canonical(&json!(parts)).as_bytes()))
+}
+
 impl Engine {
     pub fn new(config: Config) -> Result<Engine, String> {
         let mut tiers = HashMap::new();

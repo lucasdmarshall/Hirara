@@ -30,6 +30,7 @@ DEFAULT_PORTS: dict[str, int] = {
     "hiraramedia": 9500,
     "hiraraagent": 9600,
     "hiraraconnectors": 9700,
+    "hiraratools": 9800,
 }
 
 
@@ -169,6 +170,15 @@ TOOLS: dict[str, ToolRoute] = {
     "ask_human": ToolRoute("ask_human", "hiraraagent", "/ask_human"),
     "schedule": ToolRoute("schedule", "hiraraagent", "/schedule"),
     "wait_until": ToolRoute("wait_until", "hiraraagent", "/wait_until"),
+
+    "source_ingest": ToolRoute("source_ingest", "hiraratools", "/source_ingest"),
+    "monitor_job": ToolRoute("monitor_job", "hiraratools", "/monitor_job"),
+    "notify_send": ToolRoute("notify_send", "hiraratools", "/notify_send"),
+    "record_match": ToolRoute("record_match", "hiraratools", "/record_match"),
+    "snapshot_store": ToolRoute("snapshot_store", "hiraratools", "/snapshot_store"),
+    "report_render": ToolRoute("report_render", "hiraratools", "/report_render"),
+    "language_normalize": ToolRoute("language_normalize", "hiraratools", "/language_normalize"),
+    "text_diff": ToolRoute("text_diff", "hiraratools", "/text_diff"),
 }
 
 

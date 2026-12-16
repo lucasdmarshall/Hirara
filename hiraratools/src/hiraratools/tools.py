@@ -1,0 +1,52 @@
+"""Thin call into the Rust scenario tools."""
+
+from __future__ import annotations
+
+import json
+
+TOOL_NAMES = (
+    "source_ingest",
+    "monitor_job",
+    "notify_send",
+    "record_match",
+    "snapshot_store",
+    "report_render",
+    "language_normalize",
+    "text_diff",
+)
+
+_DESCRIPTIONS = {
+    "source_ingest": "Dedupe a folder, zip or mbox and route each file to pdf_read, ocr_read, office_read or email_read.",
+    "monitor_job": "Run a named tool on a cron or interval and keep the run history.",
+    "notify_send": "Preview an outbound email, chat or file drop, then send it. Irreversible.",
+    "record_match": "Fuzzy-match two record sets and return matches, mismatches and unmatched rows.",
+    "snapshot_store": "Store a versioned JSON snapshot and diff two versions.",
+    "report_render": "Assemble branded HTML from sections, tables and chart specs.",
+    "language_normalize": "Detect English, Unicode Burmese and Zawgyi, and convert Zawgyi to Unicode.",
+    "text_diff": "Diff two texts by clause, sentence or word, including moves.",
+}
+
+
+def tool_schemas() -> list[dict]:
+    return [
+        {
+            "name": name,
+            "description": _DESCRIPTIONS[name],
+            "input_schema": {"type": "object", "additionalProperties": True},
+        }
+        for name in TOOL_NAMES
+    ]
+
+
+def call_tool(name: str, arguments: dict | None) -> dict:
+    if name not in TOOL_NAMES:
+        return {"error": f"unknown tool: {name}"}
+    try:
+        from hirara_tools import run
+    except ImportError:
+        return {"error": "hirara-tools is not installed"}
+    payload = {"action": name, **(arguments or {})}
+    return json.loads(run(json.dumps(payload)))
+
+
+__all__ = ["TOOL_NAMES", "call_tool", "tool_schemas"]

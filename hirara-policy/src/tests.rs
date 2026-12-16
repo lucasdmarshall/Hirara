@@ -21,6 +21,17 @@ fn verdict_in(e: &mut Engine, session: &str, tool: &str, args: Value) -> String 
 }
 
 #[test]
+fn batch_approval_binds_the_ordered_call_hashes() {
+    use crate::engine::batch_digest;
+    let a = json!({"to": "a"});
+    let b = json!({"to": "b"});
+    let forward = batch_digest(&[("notify_send", &a), ("notify_send", &b)]);
+    let swapped = batch_digest(&[("notify_send", &b), ("notify_send", &a)]);
+    assert_ne!(forward, swapped);
+    assert_eq!(forward, batch_digest(&[("notify_send", &a), ("notify_send", &b)]));
+}
+
+#[test]
 fn reads_are_allowed_and_irreversible_needs_approval() {
     let mut e = engine();
     assert_eq!(verdict(&mut e, "time_now", json!({})), "allow");

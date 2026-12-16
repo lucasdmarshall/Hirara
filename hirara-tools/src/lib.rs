@@ -1,0 +1,52 @@
+//! Scenario tools. Python is used only to call an existing reader or renderer.
+mod diff;
+mod ingest;
+mod jobs;
+mod language;
+mod matching;
+mod notify;
+mod report;
+mod snapshot;
+mod util;
+
+use pyo3::prelude::*;
+use serde_json::{Value, json};
+
+pub fn dispatch(request: Value) -> Result<Value, String> {
+    let action = request
+        .get("action")
+        .and_then(Value::as_str)
+        .ok_or("action is required")?;
+    match action {
+        "language_normalize" => language::run(&request),
+        "text_diff" => diff::run(&request),
+        "record_match" => matching::run(&request),
+        "snapshot_store" => snapshot::run(&request),
+        "source_ingest" => ingest::run(&request),
+        "monitor_job" => jobs::run(&request),
+        "notify_send" => notify::run(&request),
+        "report_render" => report::run(&request),
+        _ => Err(format!("unknown tool {action}")),
+    }
+}
+
+#[pyfunction]
+fn run(py: Python<'_>, request: String) -> PyResult<String> {
+    let response = py.detach(|| {
+        let result = serde_json::from_str(&request)
+            .map_err(|e| e.to_string())
+            .and_then(dispatch);
+        match result {
+            Ok(value) => value,
+            Err(error) => json!({"error": error}),
+        }
+    });
+    Ok(response.to_string())
+}
+
+#[pymodule]
+fn hirara_tools(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(run, module)?)?;
+    module.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    Ok(())
+}

@@ -94,7 +94,12 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         | "parameter_test" => (Egress, true),
 
         // Cannot be undone
+        "language_normalize" | "text_diff" | "record_match" | "report_render" => (Read, false),
+        "source_ingest" => (Ingest, false),
+        "snapshot_store" | "monitor_job" => (Write, false),
+
         "file_delete" | "document_remove" => (Irreversible, false),
+        "notify_send" => (Irreversible, true),
         "connector_call" | "request_replay" => (Irreversible, true),
         "http_request" => (Ingest, true),
         _ => return None,

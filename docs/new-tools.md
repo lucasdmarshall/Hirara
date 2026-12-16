@@ -1,0 +1,24 @@
+# New tools
+
+The logic lives in the `hirara-tools` crate. The `hiraratools` package is the HTTP and MCP front, and the hub forwards each name to that service. A missing native module returns an error instead of a Python reimplementation.
+
+Read-only composites are `ingest` when they read caller content, and `read` when they only transform text already in the arguments. Local SQLite history is `write` (the same class as `file_write`). Sending, posting, or a scan that must be approved is `irreversible` or `egress`.
+
+## Shared
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `source_ingest` | ingest | path, since, dedupe_db, texts | deduped items with route, sha256, text | `pdf_read`, `ocr_read`, `office_read`, `email_read` when `needs_reader` is set. Those readers are the existing parsers; this tool only routes and dedupes. Plain text and mbox splitting stay in Rust. |
+| `monitor_job` | write | name, tool, args, cron or interval_secs, db | next run, due runs, history | None. The caller executes the named tool and posts the result back. |
+| `notify_send` | irreversible | channel, to, subject, body, then confirm and preview_token | preview, then a `connector_call` payload | None. Delivery is the existing `connector_call`. |
+| `record_match` | read | left, right, fields, tolerances, threshold | matches, mismatches, unmatched, confidence | None. |
+| `snapshot_store` | write | db, name, payload, or op history/diff | version, history, key diff | None. |
+| `report_render` | read | title, brand, sections, format | HTML, plus callouts | `chart_render` and `html_to_pdf` when a section has a chart or format is pdf. Layout stays in Rust. |
+| `language_normalize` | read | text | language, script, Unicode text | None. Zawgyi detection is the e-vowel sign before a consonant. |
+| `text_diff` | read | a, b, granularity, ignore | changes and similarity | None. `file:` prefixes are read directly. |
+
+Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_digest` in `hirara-policy` hashes the ordered list of those digests for a batch.
+
+## Not built in this pass
+
+HR, legal, market, BI, ops and retail scenario tools are not in the tree. Shared primitives above are what they would sit on.

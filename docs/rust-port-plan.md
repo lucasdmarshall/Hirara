@@ -202,6 +202,10 @@ Python remains the body, with the reason, for:
 | Office and email | python-docx, python-pptx, openpyxl, and extract_msg own the markdown. `calamine` reads cells, not this markdown. |
 | Hub, `memory`, `ask_human`, `schedule`, `wait_until` | Orchestration and a store. Not a hot loop. |
 
+## New scenario tools
+
+Shared tools (`source_ingest`, `monitor_job`, `notify_send`, `record_match`, `snapshot_store`, `report_render`, `language_normalize`, `text_diff`) are Rust. Python is called only for an existing reader or renderer. The list, the tier, and the reason for each call-out are in [new-tools.md](new-tools.md).
+
 ## Phase 5
 
 These are the default when the wheel is installed. Python remains the fallback when it is not. Numbers are in [phase5.json](benchmarks/phase5.json).
