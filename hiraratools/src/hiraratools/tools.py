@@ -32,6 +32,8 @@ TOOL_NAMES = (
     "contract_sign_request",
     "competitor_snapshot",
     "competitor_diff_report",
+    "report_build",
+    "report_deliver",
 )
 
 _DESCRIPTIONS = {
@@ -62,6 +64,8 @@ _DESCRIPTIONS = {
     "contract_sign_request": "Draft an e-sign envelope, then send it after the preview token matches.",
     "competitor_snapshot": "Store prices, features and news for a competitor.",
     "competitor_diff_report": "Diff stored competitor snapshots and render the changes.",
+    "report_build": "Compute KPI deltas from read-only query results and render the report.",
+    "report_deliver": "Preview a report delivery, then send it. Irreversible.",
 }
 
 

@@ -1,4 +1,5 @@
 //! Scenario tools. Python is used only to call an existing reader or renderer.
+mod bi;
 mod diff;
 mod finance;
 mod hr;
@@ -52,6 +53,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "contract_sign_request" => legal::sign(&request),
         "competitor_snapshot" => market::snapshot_one(&request),
         "competitor_diff_report" => market::diff_report(&request),
+        "report_build" => bi::build(&request),
+        "report_deliver" => bi::deliver(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

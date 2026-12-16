@@ -73,6 +73,13 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a URL and no text. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
 | `competitor_diff_report` | read | db, competitor, threshold, format | changes above the threshold, HTML, chart callout | `report_render` builds the digest. `chart_render` draws the trend when format asks for it. |
 
+## BI
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `report_build` | read | template of named SELECT queries, results, compare_to, period, format | KPI deltas, anomaly notes, HTML, query log | `database_query` runs the SQL. This tool rejects anything that is not a single read-only SELECT. `report_render` and `chart_render` draw the page. |
+| `report_deliver` | irreversible | recipients, message, connector, preview token | preview, then delivery status | Each preview is `notify_send`. The send is `connector_call`. The batch hash is `batch_digest`. |
+
 ## Not built in this pass
 
-BI, ops and retail scenario tools are not in this commit.
+Ops and retail scenario tools are not in this commit.

@@ -152,6 +152,8 @@ from .client import (
     contract_sign_request,
     competitor_snapshot,
     competitor_diff_report,
+    report_build,
+    report_deliver,
     tools,
     transcribe,
     web_fetch,
@@ -296,6 +298,8 @@ __all__ = [
     "contract_sign_request",
     "competitor_snapshot",
     "competitor_diff_report",
+    "report_build",
+    "report_deliver",
 ]
 
 __version__ = "0.7.0"

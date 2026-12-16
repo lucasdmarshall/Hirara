@@ -98,7 +98,7 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         "source_ingest" | "recording_transcribe" | "resume_intake" | "contract_review" => {
             (Ingest, false)
         }
-        "resume_shortlist" | "competitor_diff_report" => (Read, false),
+        "resume_shortlist" | "competitor_diff_report" | "report_build" => (Read, false),
         "call_qa_score" => (Read, false),
         "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker"
         | "competitor_snapshot" => (Write, false),
@@ -110,7 +110,8 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         | "invoice_post_accounting"
         | "support_reply_send"
         | "interview_schedule"
-        | "contract_sign_request" => (Irreversible, true),
+        | "contract_sign_request"
+        | "report_deliver" => (Irreversible, true),
         "connector_call" | "request_replay" => (Irreversible, true),
         "http_request" => (Ingest, true),
         _ => return None,
