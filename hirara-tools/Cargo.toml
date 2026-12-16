@@ -22,5 +22,13 @@ regex = "1"
 x509-parser = "0.16"
 hickory-resolver = "0.24"
 
+[dev-dependencies]
+proptest = "1"
+rcgen = "0.13"
+
+[[bench]]
+name = "latency"
+harness = false
+
 [profile.release]
 strip = "debuginfo"
