@@ -8,8 +8,8 @@
       "4": 5000,
       "2": 50000
     },
-    "previous_average": 7.6,
-    "average": 8.0,
+    "previous_average": 8.0,
+    "average": 8.1,
     "note": "Unchanged component tuples keep the overall published at f85ffe9."
   },
   "latency_us": {
@@ -90,8 +90,8 @@
       "p95": 6
     },
     "competitor_snapshot": {
-      "p50": 27,
-      "p95": 41
+      "p50": 35,
+      "p95": 72
     },
     "competitor_diff_report": {
       "p50": 30,
@@ -126,8 +126,8 @@
       "p95": 5
     },
     "action_tracker": {
-      "p50": 54,
-      "p95": 86
+      "p50": 66,
+      "p95": 90
     },
     "incident_diagnose": {
       "p50": 2,
@@ -211,48 +211,48 @@
   },
   "categories": {
     "shared": {
+      "overall": 8.2,
+      "previous": 8.1
+    },
+    "accounts_payable": {
+      "overall": 8.4,
+      "previous": 8.2
+    },
+    "hr": {
       "overall": 8.1,
       "previous": 7.7
     },
-    "accounts_payable": {
-      "overall": 8.2,
-      "previous": 8.0
-    },
-    "hr": {
-      "overall": 7.7,
-      "previous": 7.2
-    },
     "support": {
-      "overall": 7.9,
+      "overall": 8.2,
       "previous": 7.9
     },
     "legal": {
-      "overall": 7.7,
+      "overall": 8.2,
       "previous": 7.7
     },
     "market": {
-      "overall": 7.6,
-      "previous": 6.8
+      "overall": 7.5,
+      "previous": 7.6
     },
     "security": {
       "overall": 8.3,
-      "previous": 7.4
+      "previous": 8.3
     },
     "bi": {
-      "overall": 8.1,
+      "overall": 8.2,
       "previous": 8.1
     },
     "qa": {
       "overall": 7.6,
-      "previous": 7.4
+      "previous": 7.6
     },
     "ops": {
-      "overall": 7.9,
+      "overall": 8.1,
       "previous": 7.9
     },
     "retail": {
       "overall": 8.1,
-      "previous": 7.8
+      "previous": 8.1
     }
   },
   "tools": [
@@ -282,8 +282,8 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 8.2,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 8.2
     },
     {
@@ -339,12 +339,12 @@
     {
       "name": "invoice_intake",
       "category": "accounts_payable",
-      "quality": 8,
+      "quality": 9,
       "speed": 10,
       "performance": 9,
       "security": 7,
-      "overall": 8.3,
-      "previous_overall": 7.6
+      "overall": 8.6,
+      "previous_overall": 8.3
     },
     {
       "name": "invoice_match_po",
@@ -362,29 +362,29 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 8.2,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 8.2
     },
     {
       "name": "resume_intake",
-      "category": "hr",
-      "quality": 6,
-      "speed": 10,
-      "performance": 9,
-      "security": 7,
-      "overall": 7.6,
-      "previous_overall": 7.6
-    },
-    {
-      "name": "resume_shortlist",
       "category": "hr",
       "quality": 7,
       "speed": 10,
       "performance": 9,
       "security": 7,
       "overall": 7.9,
-      "previous_overall": 7.2
+      "previous_overall": 7.6
+    },
+    {
+      "name": "resume_shortlist",
+      "category": "hr",
+      "quality": 8,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 8.3,
+      "previous_overall": 7.9
     },
     {
       "name": "interview_schedule",
@@ -392,9 +392,9 @@
       "quality": 6,
       "speed": 10,
       "performance": 8,
-      "security": 8,
-      "overall": 7.7,
-      "previous_overall": 6.8
+      "security": 9,
+      "overall": 8.0,
+      "previous_overall": 7.7
     },
     {
       "name": "support_ingest",
@@ -409,11 +409,11 @@
     {
       "name": "support_triage",
       "category": "support",
-      "quality": 6,
+      "quality": 7,
       "speed": 10,
       "performance": 9,
       "security": 8,
-      "overall": 7.8,
+      "overall": 8.2,
       "previous_overall": 7.8
     },
     {
@@ -422,18 +422,18 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 8.2,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 8.2
     },
     {
       "name": "contract_review",
       "category": "legal",
-      "quality": 6,
+      "quality": 7,
       "speed": 10,
       "performance": 8,
       "security": 7,
-      "overall": 7.4,
+      "overall": 7.8,
       "previous_overall": 7.4
     },
     {
@@ -442,19 +442,19 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 7,
-      "overall": 7.9,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 7.9
     },
     {
       "name": "competitor_snapshot",
       "category": "market",
       "quality": 6,
-      "speed": 10,
+      "speed": 8,
       "performance": 8,
-      "security": 8,
-      "overall": 7.7,
-      "previous_overall": 6.6
+      "security": 9,
+      "overall": 7.6,
+      "previous_overall": 7.7
     },
     {
       "name": "competitor_diff_report",
@@ -512,8 +512,8 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 8.2,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 8.2
     },
     {
@@ -562,8 +562,8 @@
       "quality": 6,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 7.9,
+      "security": 9,
+      "overall": 8.2,
       "previous_overall": 7.9
     },
     {
@@ -572,8 +572,8 @@
       "quality": 7,
       "speed": 10,
       "performance": 9,
-      "security": 8,
-      "overall": 8.2,
+      "security": 9,
+      "overall": 8.5,
       "previous_overall": 8.2
     },
     {
@@ -606,5 +606,13 @@
       "overall": 8.2,
       "previous_overall": 8.2
     }
-  ]
+  ],
+  "accuracy": {
+    "held_out_invoice_fields": "3/3",
+    "held_out_skills": "2/2",
+    "held_out_support_category": "1/1",
+    "held_out_risk_sentence": "above threshold",
+    "invoice_intake_p95_us": 5,
+    "competitor_snapshot_p95_us": 72
+  }
 }

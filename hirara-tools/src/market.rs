@@ -36,14 +36,24 @@ pub fn snapshot_one(v: &Value) -> Result<Value, String> {
         let mut features = Vec::new();
         let mut missing = Vec::new();
         for page in &pages {
-            let text = page.get("text").and_then(Value::as_str).unwrap_or("");
+            let mut text = page
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
             if text.is_empty() {
                 match page.get("url").and_then(Value::as_str) {
-                    Some(url) if crate::ssrf::public_http_url(url) => missing.push(json!(url)),
+                    Some(url) if crate::ssrf::public_http_url(url) => {
+                        if let Ok((body, _ip)) = crate::pin::fetch_text(url) {
+                            text = body;
+                        }
+                    }
                     Some(_) => {}
                     None => missing.push(Value::Null),
                 }
-                continue;
+                if text.is_empty() {
+                    continue;
+                }
             }
             for token in text.split_whitespace() {
                 if let Some(amount) = token
@@ -57,7 +67,7 @@ pub fn snapshot_one(v: &Value) -> Result<Value, String> {
             }
             for line in text.lines() {
                 if let Some(feature) = line.trim().strip_prefix("Feature:") {
-                    features.push(feature.trim());
+                    features.push(feature.trim().to_string());
                 }
             }
         }

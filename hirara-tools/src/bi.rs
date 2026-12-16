@@ -156,12 +156,24 @@ pub fn deliver(v: &Value) -> Result<Value, String> {
         .collect();
     let refs: Vec<(&str, &Value)> = calls.iter().map(|call| ("report_deliver", call)).collect();
     let digest = batch_digest(&refs);
-    if v.get("confirm").and_then(Value::as_bool) != Some(true)
-        || v.get("preview_token").and_then(Value::as_str) != Some(digest.as_str())
-    {
-        return Ok(
-            json!({"status": "preview", "preview_token": digest, "previews": previews, "error": null}),
-        );
+    let decision = match crate::approval::preview_or_commit(&digest, v) {
+        Ok(held) => held,
+        Err(reason) => {
+            return Ok(json!({
+                "status": "preview",
+                "preview_token": crate::approval::issue(&digest, crate::approval::ttl_of(v)),
+                "previews": previews,
+                "error": format!("preview token was {reason}"),
+            }));
+        }
+    };
+    if let Some(token) = decision {
+        return Ok(json!({
+            "status": "preview",
+            "preview_token": token,
+            "previews": previews,
+            "error": null,
+        }));
     }
     Ok(
         json!({"status": "delivered", "batch_hash": digest, "connector_call": {"tool": "connector_call", "args": {"action": "deliver_report", "recipients": recipients}}, "error": null}),

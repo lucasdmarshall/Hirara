@@ -1,6 +1,8 @@
 //! Scenario tools. Python is used only to call an existing reader or renderer.
+mod approval;
 mod bi;
 mod diff;
+mod extract;
 mod finance;
 mod hr;
 mod ingest;
@@ -11,6 +13,7 @@ mod market;
 mod matching;
 mod notify;
 mod ops;
+mod pin;
 mod qa;
 mod report;
 mod retail;
@@ -26,6 +29,10 @@ use serde_json::{Value, json};
 pub use security::expected_scope as security_scope_authorization;
 pub use ssrf::set_host_fixture;
 pub use util::install_scope_key;
+
+pub fn train_extract_model(path: &std::path::Path) -> Result<(), String> {
+    extract::train_and_write(path)
+}
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
     let action = request

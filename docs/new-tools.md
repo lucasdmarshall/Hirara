@@ -10,7 +10,7 @@ Read-only composites are `ingest` when they read caller content, and `read` when
 |---|---|---|---|---|
 | `source_ingest` | ingest | path, roots, since, dedupe_db, texts | deduped items with route, sha256, text | `pdf_read`, `ocr_read`, `office_read`, `email_read` when `needs_reader` is set. Those readers are the existing parsers; this tool only routes and dedupes. Plain text and mbox splitting stay in Rust. `roots` is required; a path is read only after it resolves inside one of those directories. |
 | `monitor_job` | write | name, tool, args, cron or interval_secs, db | next run, due runs, history | None. The caller executes the named tool and posts the result back. |
-| `notify_send` | irreversible | channel, to, subject, body, connector, then confirm and preview_token | preview, then a `connector_call` payload | None. Delivery is the existing `connector_call`. The preview token covers the connector as well as the message. |
+| `notify_send` | irreversible | channel, to, subject, body, connector, then confirm and preview_token | preview, then a `connector_call` payload | None. Delivery is the existing `connector_call`. The preview token is an HMAC of the payload, expires (default 900 seconds, `approval_ttl_secs` from 60 to 86400), and can be used once. The same wrapper covers remediate, deliver, sign, schedule, reply, and post. |
 | `record_match` | read | left, right, fields, tolerances, threshold | matches, mismatches, unmatched, confidence | None. |
 | `snapshot_store` | write | db, name, payload, or op history/diff | version, history, key diff | None. |
 | `report_render` | read | title, brand, sections, format | HTML, plus callouts | `chart_render` and `html_to_pdf` when a section has a chart or format is pdf. Layout stays in Rust. |
@@ -23,7 +23,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `invoice_intake` | write | invoices (text already extracted), dedupe_db | fields, line items, confidence, duplicate_of | The text comes from `source_ingest`, which calls `pdf_read`, `ocr_read` or `office_read`. This tool does not parse PDF or images. |
+| `invoice_intake` | write | invoices (text already extracted), dedupe_db | fields, line items, confidence, duplicate_of | The text comes from `source_ingest`, which calls `pdf_read`, `ocr_read` or `office_read`. This tool does not parse PDF or images. Empty fields are filled by the local linear model when `models/extract.json` is present. Labeled rules win when they already extracted a value. |
 | `invoice_match_po` | read | invoices, purchase_orders, total_tolerance | matched, mismatch, no_po, risk flags, ledger coding | None. |
 | `invoice_post_accounting` | irreversible | matches, dry_run, preview_token | draft entries, then a connector post | Posting is `connector_call`. The draft itself is Rust. |
 
@@ -70,7 +70,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a public http(s) URL and no text. Hostnames are resolved; a literal or resolved address that is not globally routable is not emitted. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
+| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | An empty http page is fetched by dialing the resolved, validated IP with the original Host header. Each redirect is resolved and checked again before the next dial. A non-global address is not fetched and is not returned. `web_fetch` remains the call-out for https. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
 | `competitor_diff_report` | read | db, competitor, threshold, format | changes above the threshold, HTML, chart callout | `report_render` builds the digest. `chart_render` draws the trend when format asks for it. |
 
 ## BI
@@ -95,3 +95,9 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `stock_scan` | ingest | codes or images, inventory, mode, location | matched SKUs, unknown codes, draft movements | `barcode_read` when no codes are supplied. Matching uses `record_match`. Nothing is posted to the inventory database. |
 | `receipt_digitize` | ingest | receipt text or images, sku_map | structured lines and draft entries | `ocr_read` when the receipt has no text. |
 | `reorder_check` | read | inventory, sales_window_days, lead_times, supplier_contacts | low-stock list, suggested quantities, draft POs, chart | `report_render` and `chart_render`. The purchase order stays a draft. |
+
+## Local extractor
+
+`hirara-tools/models/extract.json` is a linear model (hashed character n-grams, 4096 buckets). It is loaded on the first extraction and never downloaded during a request. Invoice fields that the rules leave empty, resume skills when there is no `Skills:` line, a support category when no keyword hits, and a contract risk paraphrase use it. If the file is missing or fails to parse, those calls stay on the rules.
+
+Rebuild the file offline with `cargo run --manifest-path hirara-tools/Cargo.toml --bin train-extract`. Point `HIRARA_EXTRACT_MODEL` at a replacement file. The training rows are synthetic and are not the held-out fixtures in `extract.rs`.

@@ -91,6 +91,21 @@ fn parse_invoice(text: &str) -> Parsed {
             lines.push(json!({"description": parts[0], "qty": parts[1], "price": parts[2]}));
         }
     }
+    let supplier = if supplier.is_empty() {
+        crate::extract::best_line(text, "supplier").unwrap_or_default()
+    } else {
+        supplier
+    };
+    let number = if number.is_empty() {
+        crate::extract::best_line(text, "number").unwrap_or_default()
+    } else {
+        number
+    };
+    let total = if total.is_empty() {
+        crate::extract::best_line(text, "total").unwrap_or_default()
+    } else {
+        total
+    };
     let found = [&supplier, &number, &total, &bank]
         .iter()
         .filter(|s| !s.is_empty())
@@ -237,25 +252,44 @@ pub fn post(v: &Value) -> Result<Value, String> {
             "amount": m.get("ledger").and_then(|l| l.get("amount")).cloned().unwrap_or(json!(0)),
         }))
         .collect();
-    let token = sha256_hex(
+    let binding = sha256_hex(
         serde_json::to_string(&drafts)
             .unwrap_or_default()
             .as_bytes(),
     );
     if dry {
-        return Ok(
-            json!({"status": "draft", "entries": drafts, "preview_token": token, "error": null}),
-        );
+        return Ok(json!({
+            "status": "draft",
+            "entries": drafts,
+            "preview_token": crate::approval::issue(&binding, crate::approval::ttl_of(v)),
+            "error": null,
+        }));
     }
-    if v.get("preview_token").and_then(Value::as_str) != Some(token.as_str()) {
-        return Ok(
-            json!({"status": "draft", "entries": drafts, "preview_token": token, "error": "preview token does not match the draft entries"}),
-        );
+    let mut confirm = v.clone();
+    confirm["confirm"] = json!(true);
+    let decision = match crate::approval::preview_or_commit(&binding, &confirm) {
+        Ok(held) => held,
+        Err(reason) => {
+            return Ok(json!({
+                "status": "draft",
+                "entries": drafts,
+                "preview_token": crate::approval::issue(&binding, crate::approval::ttl_of(v)),
+                "error": format!("preview token was {reason}"),
+            }));
+        }
+    };
+    if decision.is_some() {
+        return Ok(json!({
+            "status": "draft",
+            "entries": drafts,
+            "preview_token": decision,
+            "error": "preview token does not match the draft entries",
+        }));
     }
     Ok(json!({
         "status": "posted",
         "entries": drafts,
-        "preview_token": token,
+        "preview_token": v.get("preview_token").cloned().unwrap_or(json!(null)),
         "connector_call": {"tool": "connector_call", "args": {"action": "post_journal", "entries": drafts}},
         "transport_response": v.get("transport_response").cloned().unwrap_or(json!({"ok": true})),
         "error": null,

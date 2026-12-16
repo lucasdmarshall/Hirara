@@ -1,6 +1,6 @@
 # New-tool scorecard
 
-Release build, 40 samples, Linux. The crate has **35** tools. The formula is unchanged: Overall = `0.35*Quality + 0.20*Speed + 0.15*Performance + 0.30*Security`, one decimal, half up. Speed and performance bands are unchanged. The previous overalls are from `f85ffe9` (average **7.6**). A tool whose inputs to the formula did not change keeps that published overall.
+Release build, 40 samples, Linux. The crate has **35** tools. The formula is unchanged: Overall = `0.35*Quality + 0.20*Speed + 0.15*Performance + 0.30*Security`, one decimal, half up. Speed and performance bands are unchanged. The previous overalls are from `fc246e0` (average **8.0**). A tool whose inputs to the formula did not change keeps that published overall.
 
 ## Rubric
 
@@ -47,57 +47,57 @@ Scores are integers 0–10.
 |---|---|---:|---:|---:|---:|---:|---:|
 | `source_ingest` | shared | 6 | 10 | 8 | 8 | 7.7 | 7.7 |
 | `monitor_job` | shared | 6 | 10 | 8 | 8 | 7.7 | 7.0 |
-| `notify_send` | shared | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
+| `notify_send` | shared | 7 | 10 | 9 | 9 | 8.5 | 8.2 |
 | `record_match` | shared | 7 | 10 | 8 | 8 | 8.1 | 7.6 |
 | `snapshot_store` | shared | 7 | 10 | 8 | 8 | 8.1 | 7.2 |
 | `report_render` | shared | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
 | `language_normalize` | shared | 8 | 10 | 9 | 8 | 8.6 | 7.9 |
 | `text_diff` | shared | 8 | 10 | 8 | 8 | 8.4 | 7.8 |
-| `invoice_intake` | accounts payable | 8 | 10 | 9 | 7 | 8.3 | 7.6 |
+| `invoice_intake` | accounts payable | 9 | 10 | 9 | 7 | 8.6 | 8.3 |
 | `invoice_match_po` | accounts payable | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
-| `invoice_post_accounting` | accounts payable | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
-| `resume_intake` | hr | 6 | 10 | 9 | 7 | 7.6 | 7.6 |
-| `resume_shortlist` | hr | 7 | 10 | 9 | 7 | 7.9 | 7.2 |
-| `interview_schedule` | hr | 6 | 10 | 8 | 8 | 7.7 | 6.8 |
+| `invoice_post_accounting` | accounts payable | 7 | 10 | 9 | 9 | 8.5 | 8.2 |
+| `resume_intake` | hr | 7 | 10 | 9 | 7 | 7.9 | 7.6 |
+| `resume_shortlist` | hr | 8 | 10 | 9 | 7 | 8.3 | 7.9 |
+| `interview_schedule` | hr | 6 | 10 | 8 | 9 | 8.0 | 7.7 |
 | `support_ingest` | support | 6 | 10 | 9 | 8 | 7.8 | 7.8 |
-| `support_triage` | support | 6 | 10 | 9 | 8 | 7.8 | 7.8 |
-| `support_reply_send` | support | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
-| `contract_review` | legal | 6 | 10 | 8 | 7 | 7.4 | 7.4 |
-| `contract_sign_request` | legal | 7 | 10 | 9 | 7 | 7.9 | 7.9 |
-| `competitor_snapshot` | market | 6 | 10 | 8 | 8 | 7.7 | 6.6 |
+| `support_triage` | support | 7 | 10 | 9 | 8 | 8.2 | 7.8 |
+| `support_reply_send` | support | 7 | 10 | 9 | 9 | 8.5 | 8.2 |
+| `contract_review` | legal | 7 | 10 | 8 | 7 | 7.8 | 7.4 |
+| `contract_sign_request` | legal | 7 | 10 | 9 | 9 | 8.5 | 7.9 |
+| `competitor_snapshot` | market | 6 | 8 | 8 | 9 | 7.6 | 7.7 |
 | `competitor_diff_report` | market | 6 | 10 | 8 | 7 | 7.4 | 7.0 |
 | `email_auth_check` | security | 7 | 10 | 9 | 8 | 8.2 | 7.5 |
 | `tls_inspect` | security | 7 | 10 | 9 | 8 | 8.2 | 7.5 |
 | `security_audit` | security | 7 | 10 | 9 | 9 | 8.5 | 7.2 |
 | `report_build` | bi | 6 | 10 | 9 | 8 | 7.9 | 7.9 |
-| `report_deliver` | bi | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
+| `report_deliver` | bi | 7 | 10 | 9 | 9 | 8.5 | 8.2 |
 | `recording_transcribe` | qa | 6 | 10 | 9 | 8 | 7.8 | 7.8 |
 | `call_qa_score` | qa | 6 | 10 | 9 | 7 | 7.5 | 7.5 |
 | `action_tracker` | qa | 7 | 8 | 8 | 7 | 7.4 | 6.9 |
 | `incident_diagnose` | ops | 6 | 10 | 9 | 7 | 7.5 | 7.5 |
-| `incident_remediate` | ops | 6 | 10 | 9 | 8 | 7.9 | 7.9 |
-| `incident_alert` | ops | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
+| `incident_remediate` | ops | 6 | 10 | 9 | 9 | 8.2 | 7.9 |
+| `incident_alert` | ops | 7 | 10 | 9 | 9 | 8.5 | 8.2 |
 | `stock_scan` | retail | 7 | 10 | 9 | 7 | 7.9 | 7.9 |
 | `receipt_digitize` | retail | 8 | 10 | 9 | 7 | 8.3 | 7.2 |
 | `reorder_check` | retail | 7 | 10 | 9 | 8 | 8.2 | 8.2 |
 
-Overall average: **8.0** (was 7.6). No tool is at 9. The reasons are below.
+Overall average: **8.1** (was 8.0). No tool is at 9. The reasons are below.
 
 ## Category averages
 
 | Category | Tools | Overall | Previous |
 |---|---:|---:|---:|
-| shared | 8 | 8.1 | 7.7 |
-| accounts payable | 3 | 8.2 | 8.0 |
-| hr | 3 | 7.7 | 7.2 |
-| support | 3 | 7.9 | 7.9 |
-| legal | 2 | 7.7 | 7.7 |
-| market | 2 | 7.6 | 6.8 |
-| security | 3 | 8.3 | 7.4 |
-| bi | 2 | 8.1 | 8.1 |
-| qa | 3 | 7.6 | 7.4 |
-| ops | 3 | 7.9 | 7.9 |
-| retail | 3 | 8.1 | 7.8 |
+| shared | 8 | 8.2 | 8.1 |
+| accounts payable | 3 | 8.4 | 8.2 |
+| hr | 3 | 8.1 | 7.7 |
+| support | 3 | 8.2 | 7.9 |
+| legal | 2 | 8.2 | 7.7 |
+| market | 2 | 7.5 | 7.6 |
+| security | 3 | 8.3 | 8.3 |
+| bi | 2 | 8.2 | 8.1 |
+| qa | 3 | 7.6 | 7.6 |
+| ops | 3 | 8.1 | 7.9 |
+| retail | 3 | 8.1 | 8.1 |
 
 ## What the numbers are based on
 
@@ -126,16 +126,22 @@ Scale, one sample, release: 10 / 100 / 1000 invoices took under 1 ms, under 1 ms
 | `tls_inspect` | A certificate that is not yet valid is F. SHA-1 drops the grade. The wildcard rule is unchanged. |
 | Dependencies | `chrono` is gone. `time` 0.3 parses RFC3339. `cargo audit` reports no advisories. |
 
+## This round
+
+Held-out field accuracy, with the model file present and the rules not already filling the field: supplier, invoice number, and total on `Bill To` / `Invoice No.` / `Amount Due` were all correct (3/3). Skills `python` and `kubernetes` in a prose line were both found (2/2). `the parcel has not shown up` was classified `shipping` (1/1). `damages are not capped` scored above the risk threshold against `uncapped` (1/1). The training rows do not contain those strings. A line with no invoice cues (`not an invoice`) stays empty. Warm `invoice_intake` p95 stayed 5 µs, so the model did not move that tool out of the under-50 µs band. `competitor_snapshot` p95 moved from 41 µs to 72 µs, which is speed 8.
+
+Approval tokens are `v1.{exp}.{nonce}.{mac}`. Default life is 900 seconds. A second confirm with the same token is rejected, a token whose MAC is flipped is rejected, and a token whose clock is past `exp` is rejected. HTTP pages are dialed at the validated IP; a redirect to a private address is not followed.
+
 ## Why nothing is at 9
 
-- **Quality 10** needs field-level F1 of at least 0.95 on a realistic mix, and a clean rejection of malformed input. The parsers are rule tables: invoices, receipts, mail records, certificates, Zawgyi, and shortlists. They pass the labeled fixtures, including the new prose invoice and the `$` receipt line. They still miss layouts and stackings that a real model would catch, so they stop at 7 or 8.
+- **Quality 10** needs field-level F1 of at least 0.95 on a realistic mix. The linear model is a few dozen synthetic rows plus one held-out invoice, one prose skill line, one support sentence, and one risk sentence. That is not a broad corpus, so invoice quality stops at 9 and the other extractors stop at 7 or 8. Receipt lines stay on the shape rules. HTTPS pages are not fetched in this process.
 - **`text_diff` and `record_match`** are linear, with hash maps. That is performance 8 (allocation), not 10 (flat RSS through 1000 with nothing extra). The match is still edit distance on a short candidate list, not a learned linker.
-- **`security_audit` is 8.5.** The HMAC stops a scope copied onto another client, and the key is not an argument. There is no expiry, and the key is the process environment. That is security 9, not 10.
-- **`interview_schedule` is 7.7.** The hash includes the timezone string. The tool still proposes the first three free slots. It does not load a timezone database or check the confirm against a fresh calendar.
-- **`competitor_snapshot` is 7.7.** Names are resolved when the call-out is built. The fetch happens later, so the address can change in between. Price lines are still a small pattern.
-- **`action_tracker` is 7.4.** p95 is 86 µs, which is speed 8. Marking an id done is still a local write with no separate approval.
-- **`snapshot_store` is 8.1.** The warm call is 37 µs and 2000 versions took 57 ms. The tool is a versioned JSON table. Quality stays 7 because that behavior did not get broader.
-- Tools that were not changed (`notify_send`, `report_render`, the support tools, contracts, `report_build`, incidents, `stock_scan`, `reorder_check`, and the rest of the 8.2s) stay at their published scores. Raising them would be a rescore, not a better tool.
+- **`security_audit` is 8.5.** Its scope HMAC still has no expiry. Approval tokens on send, remediate, deliver, sign, schedule, reply, and post do expire and cannot be replayed. That is security 9, not 10: the replay set and the MAC key live in this process.
+- **`interview_schedule` is 8.0.** The token now expires and the timezone is in the hash. It still proposes only the first three free slots.
+- **`competitor_snapshot` is 7.6.** p95 is 72 µs, so speed is 8. HTTP is dialed at the checked IP and each redirect is checked again. HTTPS is not fetched in this process.
+- **`action_tracker` is 7.4.** p95 is 90 µs. Marking an id done is still a local write.
+- **`snapshot_store` is 8.1.** It is still a versioned JSON table. Quality stays 7.
+- Mail-policy, certificate, and Zawgyi checks are unchanged and stay where they were.
 
 ## How to reproduce
 

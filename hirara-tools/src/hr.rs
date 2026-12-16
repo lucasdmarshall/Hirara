@@ -27,12 +27,15 @@ pub fn intake(v: &Value) -> Result<Value, String> {
         let age = line_value(text, "Age");
         let gender = line_value(text, "Gender");
         let photo = line_value(text, "Photo");
-        let skills = line_value(text, "Skills")
+        let mut skills = line_value(text, "Skills")
             .split(',')
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect::<Vec<_>>();
+        if skills.is_empty() {
+            skills = crate::extract::skill_hits(text);
+        }
         let secrets = [name.as_str(), age.as_str(), gender.as_str(), photo.as_str()];
         let evidence = text
             .lines()
@@ -216,12 +219,26 @@ pub fn schedule(v: &Value) -> Result<Value, String> {
         .map(|value| ("interview_schedule", value))
         .collect();
     let digest = batch_digest(&refs);
-    if v.get("confirm").and_then(Value::as_bool) != Some(true)
-        || v.get("preview_token").and_then(Value::as_str) != Some(digest.as_str())
-    {
-        return Ok(
-            json!({"status": "proposed", "slots": slots, "invites": invites, "preview_token": digest, "error": null}),
-        );
+    let decision = match crate::approval::preview_or_commit(&digest, v) {
+        Ok(held) => held,
+        Err(reason) => {
+            return Ok(json!({
+                "status": "proposed",
+                "slots": slots,
+                "invites": invites,
+                "preview_token": crate::approval::issue(&digest, crate::approval::ttl_of(v)),
+                "error": format!("preview token was {reason}"),
+            }));
+        }
+    };
+    if let Some(token) = decision {
+        return Ok(json!({
+            "status": "proposed",
+            "slots": slots,
+            "invites": invites,
+            "preview_token": token,
+            "error": null,
+        }));
     }
     Ok(json!({
         "status": "booked",

@@ -112,13 +112,27 @@ pub fn remediate(v: &Value) -> Result<Value, String> {
         "target": v.get("target"),
         "action": step.get("action"),
     });
-    let token = crate::util::sha256_hex(token_body.to_string().as_bytes());
-    if v.get("confirm").and_then(Value::as_bool) != Some(true)
-        || v.get("preview_token").and_then(Value::as_str) != Some(token.as_str())
-    {
-        return Ok(
-            json!({"status": "preview", "before": before, "action": step.get("action"), "preview_token": token, "error": null}),
-        );
+    let binding = crate::util::sha256_hex(token_body.to_string().as_bytes());
+    let decision = match crate::approval::preview_or_commit(&binding, v) {
+        Ok(held) => held,
+        Err(reason) => {
+            return Ok(json!({
+                "status": "preview",
+                "before": before,
+                "action": step.get("action"),
+                "preview_token": crate::approval::issue(&binding, crate::approval::ttl_of(v)),
+                "error": format!("preview token was {reason}"),
+            }));
+        }
+    };
+    if let Some(token) = decision {
+        return Ok(json!({
+            "status": "preview",
+            "before": before,
+            "action": step.get("action"),
+            "preview_token": token,
+            "error": null,
+        }));
     }
     Ok(json!({
         "status": "applied",

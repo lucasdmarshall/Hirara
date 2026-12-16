@@ -7,22 +7,43 @@ use hirara_policy::engine::batch_digest;
 use serde_json::{Value, json};
 
 pub fn review(v: &Value) -> Result<Value, String> {
-    let versions = v.get("versions").and_then(Value::as_array).ok_or("versions must be a list")?;
+    let versions = v
+        .get("versions")
+        .and_then(Value::as_array)
+        .ok_or("versions must be a list")?;
     if versions.len() < 2 {
         return Ok(json!({"error": "contract_review needs two versions"}));
     }
-    let older = versions[0].get("text").and_then(Value::as_str).unwrap_or("");
-    let newer = versions[1].get("text").and_then(Value::as_str).unwrap_or("");
+    let older = versions[0]
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let newer = versions[1]
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     let redline = diff::run(&json!({"a": older, "b": newer, "granularity": "clause"}))?;
     let clauses = clause_table(newer);
-    let playbook = v.get("playbook").and_then(Value::as_array).cloned().unwrap_or_default();
+    let playbook = v
+        .get("playbook")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut risks = Vec::new();
     for clause in &clauses {
         let body = clause["body"].as_str().unwrap_or("").to_lowercase();
         for rule in &playbook {
             let kind = rule.get("type").and_then(Value::as_str).unwrap_or("");
-            let risk_if = rule.get("risk_if").and_then(Value::as_str).unwrap_or("").to_lowercase();
-            if clause["type"].as_str() == Some(kind) && !risk_if.is_empty() && body.contains(&risk_if) {
+            let risk_if = rule
+                .get("risk_if")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_lowercase();
+            let learned = crate::extract::risk_score(&body, &risk_if) > 1.0;
+            if clause["type"].as_str() == Some(kind)
+                && !risk_if.is_empty()
+                && (body.contains(&risk_if) || learned)
+            {
                 risks.push(json!({"clause": clause["section"], "type": kind, "page": clause["page"], "because": risk_if}));
             }
         }
@@ -58,22 +79,56 @@ fn clause_table(text: &str) -> Vec<Value> {
 }
 
 pub fn sign(v: &Value) -> Result<Value, String> {
-    let document = v.get("document").and_then(Value::as_str).ok_or("document is required")?;
-    let signers = v.get("signers").and_then(Value::as_array).ok_or("signers must be a list")?;
+    let document = v
+        .get("document")
+        .and_then(Value::as_str)
+        .ok_or("document is required")?;
+    let signers = v
+        .get("signers")
+        .and_then(Value::as_array)
+        .ok_or("signers must be a list")?;
     let reminder_days = v.get("reminder_days").and_then(Value::as_i64).unwrap_or(3);
-    let previews: Vec<Value> = signers.iter().map(|signer| {
-        notify::run(&json!({
-            "to": signer.get("email").and_then(Value::as_str).unwrap_or(""),
-            "subject": format!("Please sign {document}"),
-            "body": format!("Reminder every {reminder_days} days"),
-            "connector": v.get("connector").and_then(Value::as_str).unwrap_or("esign"),
-        })).unwrap_or(json!({}))
-    }).collect();
-    let calls: Vec<Value> = signers.iter().map(|signer| json!({"document": document, "signer": signer})).collect();
-    let refs: Vec<(&str, &Value)> = calls.iter().map(|call| ("contract_sign_request", call)).collect();
+    let previews: Vec<Value> = signers
+        .iter()
+        .map(|signer| {
+            notify::run(&json!({
+                "to": signer.get("email").and_then(Value::as_str).unwrap_or(""),
+                "subject": format!("Please sign {document}"),
+                "body": format!("Reminder every {reminder_days} days"),
+                "connector": v.get("connector").and_then(Value::as_str).unwrap_or("esign"),
+            }))
+            .unwrap_or(json!({}))
+        })
+        .collect();
+    let calls: Vec<Value> = signers
+        .iter()
+        .map(|signer| json!({"document": document, "signer": signer}))
+        .collect();
+    let refs: Vec<(&str, &Value)> = calls
+        .iter()
+        .map(|call| ("contract_sign_request", call))
+        .collect();
     let digest = batch_digest(&refs);
-    if v.get("confirm").and_then(Value::as_bool) != Some(true) || v.get("preview_token").and_then(Value::as_str) != Some(digest.as_str()) {
-        return Ok(json!({"status": "draft", "envelope": {"document": document, "signers": signers}, "previews": previews, "preview_token": digest, "error": null}));
+    let decision = match crate::approval::preview_or_commit(&digest, v) {
+        Ok(held) => held,
+        Err(reason) => {
+            return Ok(json!({
+                "status": "draft",
+                "envelope": {"document": document, "signers": signers},
+                "previews": previews,
+                "preview_token": crate::approval::issue(&digest, crate::approval::ttl_of(v)),
+                "error": format!("preview token was {reason}"),
+            }));
+        }
+    };
+    if let Some(token) = decision {
+        return Ok(json!({
+            "status": "draft",
+            "envelope": {"document": document, "signers": signers},
+            "previews": previews,
+            "preview_token": token,
+            "error": null,
+        }));
     }
     Ok(json!({
         "status": "sent",
@@ -98,10 +153,16 @@ mod tests {
             ],
             "playbook": [{"type": "liability", "risk_if": "unlimited"}],
             "language": "en"
-        })).unwrap();
+        }))
+        .unwrap();
         assert!(!reviewed["redline"].as_array().unwrap().is_empty());
         assert_eq!(reviewed["risks"][0]["type"], "liability");
-        assert!(reviewed["memo_html"].as_str().unwrap().contains("Contract memo"));
+        assert!(
+            reviewed["memo_html"]
+                .as_str()
+                .unwrap()
+                .contains("Contract memo")
+        );
         let draft = sign(&json!({"document": "msa.pdf", "signers": [{"name": "Ada", "email": "a@b.c"}], "reminder_days": 3})).unwrap();
         assert_eq!(draft["status"], "draft");
         assert!(draft["preview_token"].is_string());

@@ -57,17 +57,28 @@ pub fn public_http_url(url: &str) -> bool {
     }
 }
 
+fn lookup_host(host: &str) -> Result<Vec<IpAddr>, String> {
+    if let Some(addresses) = HOST_FIXTURE.with(|map| map.borrow().get(host).cloned()) {
+        return Ok(addresses);
+    }
+    (host, 0)
+        .to_socket_addrs()
+        .map(|found| found.map(|addr| addr.ip()).collect())
+        .map_err(|e| e.to_string())
+}
+
 fn addresses_are_public(host: &str) -> bool {
-    let fixture = HOST_FIXTURE.with(|map| map.borrow().get(host).cloned());
-    let addresses = if let Some(addresses) = fixture {
-        addresses
-    } else {
-        match (host, 0).to_socket_addrs() {
-            Ok(found) => found.map(|addr| addr.ip()).collect(),
-            Err(_) => return false,
-        }
-    };
-    !addresses.is_empty() && addresses.iter().all(|ip| reason(*ip).is_none())
+    validated_ip(host).is_ok()
+}
+
+/// First address, only when every resolved address is globally routable.
+pub fn validated_ip(host: &str) -> Result<IpAddr, String> {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let addresses = lookup_host(&host)?;
+    if addresses.is_empty() || addresses.iter().any(|ip| reason(*ip).is_some()) {
+        return Err("host is not globally routable".into());
+    }
+    Ok(addresses[0])
 }
 
 fn reason(ip: IpAddr) -> Option<&'static str> {
