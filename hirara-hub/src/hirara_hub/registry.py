@@ -182,6 +182,9 @@ TOOLS: dict[str, ToolRoute] = {
     "invoice_intake": ToolRoute("invoice_intake", "hiraratools", "/invoice_intake"),
     "invoice_match_po": ToolRoute("invoice_match_po", "hiraratools", "/invoice_match_po"),
     "invoice_post_accounting": ToolRoute("invoice_post_accounting", "hiraratools", "/invoice_post_accounting"),
+    "support_ingest": ToolRoute("support_ingest", "hiraratools", "/support_ingest"),
+    "support_triage": ToolRoute("support_triage", "hiraratools", "/support_triage"),
+    "support_reply_send": ToolRoute("support_reply_send", "hiraratools", "/support_reply_send"),
 }
 
 

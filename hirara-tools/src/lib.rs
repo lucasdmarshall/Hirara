@@ -8,6 +8,7 @@ mod matching;
 mod notify;
 mod report;
 mod snapshot;
+mod support;
 mod util;
 
 use pyo3::prelude::*;
@@ -30,6 +31,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "invoice_intake" => finance::intake(&request),
         "invoice_match_po" => finance::match_po(&request),
         "invoice_post_accounting" => finance::post(&request),
+        "support_ingest" => support::ingest(&request),
+        "support_triage" => support::triage(&request),
+        "support_reply_send" => support::reply(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

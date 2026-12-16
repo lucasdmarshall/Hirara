@@ -16,6 +16,9 @@ TOOL_NAMES = (
     "invoice_intake",
     "invoice_match_po",
     "invoice_post_accounting",
+    "support_ingest",
+    "support_triage",
+    "support_reply_send",
 )
 
 _DESCRIPTIONS = {
@@ -30,6 +33,9 @@ _DESCRIPTIONS = {
     "invoice_intake": "Parse invoice text, score confidence, and dedupe by hash or supplier, number and total.",
     "invoice_match_po": "Match invoices to purchase orders and flag total and bank-detail differences.",
     "invoice_post_accounting": "Draft ledger entries, then post them after the preview token matches. Irreversible.",
+    "support_ingest": "Normalize support messages, including Zawgyi to Unicode, and keep the thread id.",
+    "support_triage": "Categorize a message, cite a knowledge-base passage, and draft a template reply.",
+    "support_reply_send": "Preview approved drafts, then send them. Irreversible.",
 }
 
 
