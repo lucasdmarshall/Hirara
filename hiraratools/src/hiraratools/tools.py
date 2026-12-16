@@ -37,6 +37,9 @@ TOOL_NAMES = (
     "incident_diagnose",
     "incident_remediate",
     "incident_alert",
+    "stock_scan",
+    "receipt_digitize",
+    "reorder_check",
 )
 
 _DESCRIPTIONS = {
@@ -72,6 +75,9 @@ _DESCRIPTIONS = {
     "incident_diagnose": "Build a timeline and rank runbooks against the events.",
     "incident_remediate": "Run one allowlisted runbook step. Free-form commands are refused.",
     "incident_alert": "Preview an incident alert, then send it. Irreversible.",
+    "stock_scan": "Match scanned codes to SKUs and draft a stock movement.",
+    "receipt_digitize": "Turn receipt text into lines and match them to the SKU map.",
+    "reorder_check": "List low stock, suggest quantities, and draft purchase orders.",
 }
 
 

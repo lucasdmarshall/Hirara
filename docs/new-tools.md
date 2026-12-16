@@ -88,6 +88,10 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `incident_remediate` | irreversible | incident_id, runbook_step_id, target, verify_checks, rollback_step_id | preview, then before/after, verification, rollback suggestion | None. A step that carries a `command` is refused. Only `allow: true` steps run. |
 | `incident_alert` | irreversible | incident_id, channel, severity, message | preview, then send | `notify_send` renders and sends. The channel is `connector_call`. |
 
-## Not built in this pass
+## Retail
 
-Retail scenario tools are not in this commit.
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `stock_scan` | ingest | codes or images, inventory, mode, location | matched SKUs, unknown codes, draft movements | `barcode_read` when no codes are supplied. Matching uses `record_match`. Nothing is posted to the inventory database. |
+| `receipt_digitize` | ingest | receipt text or images, sku_map | structured lines and draft entries | `ocr_read` when the receipt has no text. |
+| `reorder_check` | read | inventory, sales_window_days, lead_times, supplier_contacts | low-stock list, suggested quantities, draft POs, chart | `report_render` and `chart_render`. The purchase order stays a draft. |

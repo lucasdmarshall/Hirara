@@ -99,7 +99,10 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         | "recording_transcribe"
         | "resume_intake"
         | "contract_review"
-        | "incident_diagnose" => (Ingest, false),
+        | "incident_diagnose"
+        | "stock_scan"
+        | "receipt_digitize" => (Ingest, false),
+        "reorder_check" => (Read, false),
         "resume_shortlist" | "competitor_diff_report" | "report_build" => (Read, false),
         "call_qa_score" => (Read, false),
         "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker"

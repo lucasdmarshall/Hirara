@@ -157,6 +157,9 @@ from .client import (
     incident_diagnose,
     incident_remediate,
     incident_alert,
+    stock_scan,
+    receipt_digitize,
+    reorder_check,
     tools,
     transcribe,
     web_fetch,
@@ -306,6 +309,9 @@ __all__ = [
     "incident_diagnose",
     "incident_remediate",
     "incident_alert",
+    "stock_scan",
+    "receipt_digitize",
+    "reorder_check",
 ]
 
 __version__ = "0.7.0"

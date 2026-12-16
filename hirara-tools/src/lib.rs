@@ -13,6 +13,7 @@ mod notify;
 mod ops;
 mod qa;
 mod report;
+mod retail;
 mod security;
 mod snapshot;
 mod support;
@@ -59,6 +60,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "incident_diagnose" => ops::diagnose(&request),
         "incident_remediate" => ops::remediate(&request),
         "incident_alert" => ops::alert(&request),
+        "stock_scan" => retail::stock(&request),
+        "receipt_digitize" => retail::receipt(&request),
+        "reorder_check" => retail::reorder(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

@@ -1277,6 +1277,15 @@ class Client:
     def incident_alert(self, **extra) -> dict:
         return self.call("incident_alert", dict(extra))
 
+    def stock_scan(self, **extra) -> dict:
+        return self.call("stock_scan", dict(extra))
+
+    def receipt_digitize(self, **extra) -> dict:
+        return self.call("receipt_digitize", dict(extra))
+
+    def reorder_check(self, **extra) -> dict:
+        return self.call("reorder_check", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1453,6 +1462,9 @@ report_deliver = _delegate("report_deliver")
 incident_diagnose = _delegate("incident_diagnose")
 incident_remediate = _delegate("incident_remediate")
 incident_alert = _delegate("incident_alert")
+stock_scan = _delegate("stock_scan")
+receipt_digitize = _delegate("receipt_digitize")
+reorder_check = _delegate("reorder_check")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")
