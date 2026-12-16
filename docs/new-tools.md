@@ -19,6 +19,14 @@ Read-only composites are `ingest` when they read caller content, and `read` when
 
 Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_digest` in `hirara-policy` hashes the ordered list of those digests for a batch.
 
+## Accounts payable
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `invoice_intake` | write | invoices (text already extracted), dedupe_db | fields, line items, confidence, duplicate_of | The text comes from `source_ingest`, which calls `pdf_read`, `ocr_read` or `office_read`. This tool does not parse PDF or images. |
+| `invoice_match_po` | read | invoices, purchase_orders, total_tolerance | matched, mismatch, no_po, risk flags, ledger coding | None. |
+| `invoice_post_accounting` | irreversible | matches, dry_run, preview_token | draft entries, then a connector post | Posting is `connector_call`. The draft itself is Rust. |
+
 ## Not built in this pass
 
 HR, legal, market, BI, ops and retail scenario tools are not in the tree. Shared primitives above are what they would sit on.

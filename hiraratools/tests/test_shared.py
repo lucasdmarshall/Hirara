@@ -15,3 +15,5 @@ def test_language_and_diff_round_trip():
     diff = call_tool("text_diff", {"a": "Pay within ten days.", "b": "Pay within thirty days.", "granularity": "sentence"})
     assert diff["error"] is None
     assert diff["similarity"] < 100
+    posted = call_tool("invoice_post_accounting", {"matches": [], "dry_run": True})
+    assert posted["status"] == "draft"

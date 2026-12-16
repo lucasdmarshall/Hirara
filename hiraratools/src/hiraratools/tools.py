@@ -13,6 +13,9 @@ TOOL_NAMES = (
     "report_render",
     "language_normalize",
     "text_diff",
+    "invoice_intake",
+    "invoice_match_po",
+    "invoice_post_accounting",
 )
 
 _DESCRIPTIONS = {
@@ -24,6 +27,9 @@ _DESCRIPTIONS = {
     "report_render": "Assemble branded HTML from sections, tables and chart specs.",
     "language_normalize": "Detect English, Unicode Burmese and Zawgyi, and convert Zawgyi to Unicode.",
     "text_diff": "Diff two texts by clause, sentence or word, including moves.",
+    "invoice_intake": "Parse invoice text, score confidence, and dedupe by hash or supplier, number and total.",
+    "invoice_match_po": "Match invoices to purchase orders and flag total and bank-detail differences.",
+    "invoice_post_accounting": "Draft ledger entries, then post them after the preview token matches. Irreversible.",
 }
 
 

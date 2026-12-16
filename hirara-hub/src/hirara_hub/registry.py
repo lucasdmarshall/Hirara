@@ -179,6 +179,9 @@ TOOLS: dict[str, ToolRoute] = {
     "report_render": ToolRoute("report_render", "hiraratools", "/report_render"),
     "language_normalize": ToolRoute("language_normalize", "hiraratools", "/language_normalize"),
     "text_diff": ToolRoute("text_diff", "hiraratools", "/text_diff"),
+    "invoice_intake": ToolRoute("invoice_intake", "hiraratools", "/invoice_intake"),
+    "invoice_match_po": ToolRoute("invoice_match_po", "hiraratools", "/invoice_match_po"),
+    "invoice_post_accounting": ToolRoute("invoice_post_accounting", "hiraratools", "/invoice_post_accounting"),
 }
 
 

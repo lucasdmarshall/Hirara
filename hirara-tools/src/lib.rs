@@ -1,5 +1,6 @@
 //! Scenario tools. Python is used only to call an existing reader or renderer.
 mod diff;
+mod finance;
 mod ingest;
 mod jobs;
 mod language;
@@ -26,6 +27,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "monitor_job" => jobs::run(&request),
         "notify_send" => notify::run(&request),
         "report_render" => report::run(&request),
+        "invoice_intake" => finance::intake(&request),
+        "invoice_match_po" => finance::match_po(&request),
+        "invoice_post_accounting" => finance::post(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }
