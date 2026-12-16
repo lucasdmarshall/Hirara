@@ -1,6 +1,7 @@
 //! Scenario tools. Python is used only to call an existing reader or renderer.
 mod diff;
 mod finance;
+mod hr;
 mod ingest;
 mod jobs;
 mod language;
@@ -42,6 +43,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "recording_transcribe" => qa::transcribe(&request),
         "call_qa_score" => qa::score(&request),
         "action_tracker" => qa::tracker(&request),
+        "resume_intake" => hr::intake(&request),
+        "resume_shortlist" => hr::shortlist(&request),
+        "interview_schedule" => hr::schedule(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

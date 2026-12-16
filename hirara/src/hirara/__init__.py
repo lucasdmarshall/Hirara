@@ -145,6 +145,9 @@ from .client import (
     recording_transcribe,
     call_qa_score,
     action_tracker,
+    resume_intake,
+    resume_shortlist,
+    interview_schedule,
     tools,
     transcribe,
     web_fetch,
@@ -282,6 +285,9 @@ __all__ = [
     "recording_transcribe",
     "call_qa_score",
     "action_tracker",
+    "resume_intake",
+    "resume_shortlist",
+    "interview_schedule",
 ]
 
 __version__ = "0.7.0"

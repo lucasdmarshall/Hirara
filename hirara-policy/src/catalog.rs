@@ -95,14 +95,17 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
 
         // Cannot be undone
         "language_normalize" | "text_diff" | "record_match" | "report_render" => (Read, false),
-        "source_ingest" | "recording_transcribe" => (Ingest, false),
+        "source_ingest" | "recording_transcribe" | "resume_intake" => (Ingest, false),
+        "resume_shortlist" => (Read, false),
         "call_qa_score" => (Read, false),
         "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker" => (Write, false),
         "invoice_match_po" | "support_triage" => (Read, false),
         "support_ingest" => (Ingest, false),
 
         "file_delete" | "document_remove" => (Irreversible, false),
-        "notify_send" | "invoice_post_accounting" | "support_reply_send" => (Irreversible, true),
+        "notify_send" | "invoice_post_accounting" | "support_reply_send" | "interview_schedule" => {
+            (Irreversible, true)
+        }
         "connector_call" | "request_replay" => (Irreversible, true),
         "http_request" => (Ingest, true),
         _ => return None,

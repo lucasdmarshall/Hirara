@@ -51,6 +51,14 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `call_qa_score` | read | transcripts, rubric, compliance phrases, action rules | per-call scores with quotes and timestamps, action items, summary | `chart_render` and `html_to_pdf` for the team pack. Scoring is phrase matching. |
 | `action_tracker` | write | db, items, now, done_id | open, done, overdue | None. Reminders are a `monitor_job` the caller can create from the overdue list. |
 
+## HR
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `resume_intake` | ingest | resumes with extracted text | anonymized profile, sealed name/photo/age/gender, evidence with page refs | `pdf_read` or `office_read` when the text is missing. Ranking never sees the sealed fields. |
+| `resume_shortlist` | read | profiles, rubric must-haves and weights | ranked, borderline, review, fairness note | None. A parse failure is review, never a rejection. |
+| `interview_schedule` | irreversible | shortlist, panel, duration, window, timezone, busy | proposed slots and draft invites, then bookings | Draft invites go through `notify_send`. Booking is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
+
 ## Not built in this pass
 
-HR (`resume_intake`, `resume_shortlist`, `interview_schedule`), legal (`contract_review`, `contract_sign_request`), market (`competitor_snapshot`, `competitor_diff_report`), BI (`report_build`, `report_deliver`), ops (`incident_diagnose`, `incident_remediate`, `incident_alert`) and retail (`stock_scan`, `receipt_digitize`, `reorder_check`) are not in the tree. The shared primitives are what they would sit on.
+Legal, market, BI, ops and retail scenario tools are not in this commit. The shared primitives are what they sit on.

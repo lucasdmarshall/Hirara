@@ -1241,6 +1241,15 @@ class Client:
     def action_tracker(self, **extra) -> dict:
         return self.call("action_tracker", dict(extra))
 
+    def resume_intake(self, **extra) -> dict:
+        return self.call("resume_intake", dict(extra))
+
+    def resume_shortlist(self, **extra) -> dict:
+        return self.call("resume_shortlist", dict(extra))
+
+    def interview_schedule(self, **extra) -> dict:
+        return self.call("interview_schedule", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1405,6 +1414,9 @@ security_audit = _delegate("security_audit")
 recording_transcribe = _delegate("recording_transcribe")
 call_qa_score = _delegate("call_qa_score")
 action_tracker = _delegate("action_tracker")
+resume_intake = _delegate("resume_intake")
+resume_shortlist = _delegate("resume_shortlist")
+interview_schedule = _delegate("interview_schedule")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")

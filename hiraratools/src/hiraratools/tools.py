@@ -25,6 +25,9 @@ TOOL_NAMES = (
     "recording_transcribe",
     "call_qa_score",
     "action_tracker",
+    "resume_intake",
+    "resume_shortlist",
+    "interview_schedule",
 )
 
 _DESCRIPTIONS = {
@@ -48,6 +51,9 @@ _DESCRIPTIONS = {
     "recording_transcribe": "Attach segments and quality notes to a transcript from the existing transcribe tool.",
     "call_qa_score": "Score a call against a rubric with quoted evidence and list action items.",
     "action_tracker": "Store action items and list open, done and overdue ones.",
+    "resume_intake": "Anonymize a resume and seal name, photo, age and gender.",
+    "resume_shortlist": "Rank profiles from a rubric with cited evidence. Parse failures go to review.",
+    "interview_schedule": "Propose interview slots, then book them after the preview token matches.",
 }
 
 
