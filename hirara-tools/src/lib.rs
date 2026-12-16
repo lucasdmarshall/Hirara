@@ -10,6 +10,7 @@ mod legal;
 mod market;
 mod matching;
 mod notify;
+mod ops;
 mod qa;
 mod report;
 mod security;
@@ -55,6 +56,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "competitor_diff_report" => market::diff_report(&request),
         "report_build" => bi::build(&request),
         "report_deliver" => bi::deliver(&request),
+        "incident_diagnose" => ops::diagnose(&request),
+        "incident_remediate" => ops::remediate(&request),
+        "incident_alert" => ops::alert(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

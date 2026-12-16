@@ -95,9 +95,11 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
 
         // Cannot be undone
         "language_normalize" | "text_diff" | "record_match" | "report_render" => (Read, false),
-        "source_ingest" | "recording_transcribe" | "resume_intake" | "contract_review" => {
-            (Ingest, false)
-        }
+        "source_ingest"
+        | "recording_transcribe"
+        | "resume_intake"
+        | "contract_review"
+        | "incident_diagnose" => (Ingest, false),
         "resume_shortlist" | "competitor_diff_report" | "report_build" => (Read, false),
         "call_qa_score" => (Read, false),
         "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker"
@@ -111,7 +113,9 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         | "support_reply_send"
         | "interview_schedule"
         | "contract_sign_request"
-        | "report_deliver" => (Irreversible, true),
+        | "report_deliver"
+        | "incident_remediate"
+        | "incident_alert" => (Irreversible, true),
         "connector_call" | "request_replay" => (Irreversible, true),
         "http_request" => (Ingest, true),
         _ => return None,

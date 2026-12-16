@@ -34,6 +34,9 @@ TOOL_NAMES = (
     "competitor_diff_report",
     "report_build",
     "report_deliver",
+    "incident_diagnose",
+    "incident_remediate",
+    "incident_alert",
 )
 
 _DESCRIPTIONS = {
@@ -66,6 +69,9 @@ _DESCRIPTIONS = {
     "competitor_diff_report": "Diff stored competitor snapshots and render the changes.",
     "report_build": "Compute KPI deltas from read-only query results and render the report.",
     "report_deliver": "Preview a report delivery, then send it. Irreversible.",
+    "incident_diagnose": "Build a timeline and rank runbooks against the events.",
+    "incident_remediate": "Run one allowlisted runbook step. Free-form commands are refused.",
+    "incident_alert": "Preview an incident alert, then send it. Irreversible.",
 }
 
 

@@ -1268,6 +1268,15 @@ class Client:
     def report_deliver(self, **extra) -> dict:
         return self.call("report_deliver", dict(extra))
 
+    def incident_diagnose(self, **extra) -> dict:
+        return self.call("incident_diagnose", dict(extra))
+
+    def incident_remediate(self, **extra) -> dict:
+        return self.call("incident_remediate", dict(extra))
+
+    def incident_alert(self, **extra) -> dict:
+        return self.call("incident_alert", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1441,6 +1450,9 @@ competitor_snapshot = _delegate("competitor_snapshot")
 competitor_diff_report = _delegate("competitor_diff_report")
 report_build = _delegate("report_build")
 report_deliver = _delegate("report_deliver")
+incident_diagnose = _delegate("incident_diagnose")
+incident_remediate = _delegate("incident_remediate")
+incident_alert = _delegate("incident_alert")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")

@@ -80,6 +80,14 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `report_build` | read | template of named SELECT queries, results, compare_to, period, format | KPI deltas, anomaly notes, HTML, query log | `database_query` runs the SQL. This tool rejects anything that is not a single read-only SELECT. `report_render` and `chart_render` draw the page. |
 | `report_deliver` | irreversible | recipients, message, connector, preview token | preview, then delivery status | Each preview is `notify_send`. The send is `connector_call`. The batch hash is `batch_digest`. |
 
+## Ops
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `incident_diagnose` | ingest | events, since, runbooks | timeline, ranked hypotheses, matching steps | None. Logs are passed in. `application_logs` can supply them. |
+| `incident_remediate` | irreversible | incident_id, runbook_step_id, target, verify_checks, rollback_step_id | preview, then before/after, verification, rollback suggestion | None. A step that carries a `command` is refused. Only `allow: true` steps run. |
+| `incident_alert` | irreversible | incident_id, channel, severity, message | preview, then send | `notify_send` renders and sends. The channel is `connector_call`. |
+
 ## Not built in this pass
 
-Ops and retail scenario tools are not in this commit.
+Retail scenario tools are not in this commit.

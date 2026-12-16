@@ -154,6 +154,9 @@ from .client import (
     competitor_diff_report,
     report_build,
     report_deliver,
+    incident_diagnose,
+    incident_remediate,
+    incident_alert,
     tools,
     transcribe,
     web_fetch,
@@ -300,6 +303,9 @@ __all__ = [
     "competitor_diff_report",
     "report_build",
     "report_deliver",
+    "incident_diagnose",
+    "incident_remediate",
+    "incident_alert",
 ]
 
 __version__ = "0.7.0"
