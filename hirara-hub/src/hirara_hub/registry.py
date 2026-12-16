@@ -196,6 +196,8 @@ TOOLS: dict[str, ToolRoute] = {
     "interview_schedule": ToolRoute("interview_schedule", "hiraratools", "/interview_schedule"),
     "contract_review": ToolRoute("contract_review", "hiraratools", "/contract_review"),
     "contract_sign_request": ToolRoute("contract_sign_request", "hiraratools", "/contract_sign_request"),
+    "competitor_snapshot": ToolRoute("competitor_snapshot", "hiraratools", "/competitor_snapshot"),
+    "competitor_diff_report": ToolRoute("competitor_diff_report", "hiraratools", "/competitor_diff_report"),
 }
 
 

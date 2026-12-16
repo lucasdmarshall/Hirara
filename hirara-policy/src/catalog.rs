@@ -98,9 +98,10 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
         "source_ingest" | "recording_transcribe" | "resume_intake" | "contract_review" => {
             (Ingest, false)
         }
-        "resume_shortlist" => (Read, false),
+        "resume_shortlist" | "competitor_diff_report" => (Read, false),
         "call_qa_score" => (Read, false),
-        "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker" => (Write, false),
+        "snapshot_store" | "monitor_job" | "invoice_intake" | "action_tracker"
+        | "competitor_snapshot" => (Write, false),
         "invoice_match_po" | "support_triage" => (Read, false),
         "support_ingest" => (Ingest, false),
 

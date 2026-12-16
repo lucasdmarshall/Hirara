@@ -1256,6 +1256,12 @@ class Client:
     def contract_sign_request(self, **extra) -> dict:
         return self.call("contract_sign_request", dict(extra))
 
+    def competitor_snapshot(self, **extra) -> dict:
+        return self.call("competitor_snapshot", dict(extra))
+
+    def competitor_diff_report(self, **extra) -> dict:
+        return self.call("competitor_diff_report", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1425,6 +1431,8 @@ resume_shortlist = _delegate("resume_shortlist")
 interview_schedule = _delegate("interview_schedule")
 contract_review = _delegate("contract_review")
 contract_sign_request = _delegate("contract_sign_request")
+competitor_snapshot = _delegate("competitor_snapshot")
+competitor_diff_report = _delegate("competitor_diff_report")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")

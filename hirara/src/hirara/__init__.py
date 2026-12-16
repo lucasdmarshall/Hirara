@@ -150,6 +150,8 @@ from .client import (
     interview_schedule,
     contract_review,
     contract_sign_request,
+    competitor_snapshot,
+    competitor_diff_report,
     tools,
     transcribe,
     web_fetch,
@@ -292,6 +294,8 @@ __all__ = [
     "interview_schedule",
     "contract_review",
     "contract_sign_request",
+    "competitor_snapshot",
+    "competitor_diff_report",
 ]
 
 __version__ = "0.7.0"

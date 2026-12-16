@@ -30,6 +30,8 @@ TOOL_NAMES = (
     "interview_schedule",
     "contract_review",
     "contract_sign_request",
+    "competitor_snapshot",
+    "competitor_diff_report",
 )
 
 _DESCRIPTIONS = {
@@ -58,6 +60,8 @@ _DESCRIPTIONS = {
     "interview_schedule": "Propose interview slots, then book them after the preview token matches.",
     "contract_review": "Redline two contract versions, flag playbook risks, and render a memo.",
     "contract_sign_request": "Draft an e-sign envelope, then send it after the preview token matches.",
+    "competitor_snapshot": "Store prices, features and news for a competitor.",
+    "competitor_diff_report": "Diff stored competitor snapshots and render the changes.",
 }
 
 

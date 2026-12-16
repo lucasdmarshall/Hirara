@@ -66,6 +66,13 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `contract_review` | ingest | two versions, clause types, playbook, language | redline, clause table with page refs, risk flags, memo HTML | The redline is `text_diff`. The memo is `report_render`, and PDF is `html_to_pdf`. |
 | `contract_sign_request` | irreversible | document, signers, connector, reminder_days | draft envelope, then sent status and a reminder job | Invites go through `notify_send`. The envelope is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
 
+## Market
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a URL and no text. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
+| `competitor_diff_report` | read | db, competitor, threshold, format | changes above the threshold, HTML, chart callout | `report_render` builds the digest. `chart_render` draws the trend when format asks for it. |
+
 ## Not built in this pass
 
-Market, BI, ops and retail scenario tools are not in this commit.
+BI, ops and retail scenario tools are not in this commit.

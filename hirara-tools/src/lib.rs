@@ -6,6 +6,7 @@ mod ingest;
 mod jobs;
 mod language;
 mod legal;
+mod market;
 mod matching;
 mod notify;
 mod qa;
@@ -49,6 +50,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "interview_schedule" => hr::schedule(&request),
         "contract_review" => legal::review(&request),
         "contract_sign_request" => legal::sign(&request),
+        "competitor_snapshot" => market::snapshot_one(&request),
+        "competitor_diff_report" => market::diff_report(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }
