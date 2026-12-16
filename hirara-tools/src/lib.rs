@@ -7,6 +7,7 @@ mod language;
 mod matching;
 mod notify;
 mod report;
+mod security;
 mod snapshot;
 mod support;
 mod util;
@@ -34,6 +35,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "support_ingest" => support::ingest(&request),
         "support_triage" => support::triage(&request),
         "support_reply_send" => support::reply(&request),
+        "email_auth_check" => security::email_auth(&request),
+        "tls_inspect" => security::tls_inspect(&request),
+        "security_audit" => security::audit(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

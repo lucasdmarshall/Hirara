@@ -91,7 +91,7 @@ pub fn base(tool: &str) -> Option<(Tier, bool)> {
 
         // Acts on others
         "browser_click" | "browser_type" | "port_scan" | "service_enum" | "directory_enum"
-        | "parameter_test" => (Egress, true),
+        | "parameter_test" | "email_auth_check" | "tls_inspect" | "security_audit" => (Egress, true),
 
         // Cannot be undone
         "language_normalize" | "text_diff" | "record_match" | "report_render" => (Read, false),
@@ -132,6 +132,7 @@ pub fn escalate(tool: &str, base: Tier, args: &Value) -> Tier {
     use Tier::*;
     let raised = match tool {
         "http_request" if !safe_method(text(args, "method"), true) => Irreversible,
+        "security_audit" => Irreversible,
         "parameter_test" if !safe_method(text(args, "method"), true) => Irreversible,
         // A replay re-sends whatever was recorded; only an explicit safe method is safe.
         "request_replay" if safe_method(text(args, "method"), false) => Egress,

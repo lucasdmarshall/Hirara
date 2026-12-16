@@ -35,6 +35,14 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `support_triage` | read | messages, categories, knowledge_base, escalation_terms | category, priority, citations, draft, action, confidence | None. Drafts are the template plus the best passage. There is no model. |
 | `support_reply_send` | irreversible | drafts, confirm, preview_token | preview, then a connector send | Delivery is `connector_call`. |
 
+## Security
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `email_auth_check` | egress | domain, records or live, dkim selectors | pass/warn/fail and a fix per check | None. Live TXT lookup uses `hickory-resolver`. Tests pass the records in. |
+| `tls_inspect` | egress | pem, host, now | subject, issuer, SANs, days to expiry, grade | None. Parsing uses `x509-parser`. A live handshake is not required for the grade. |
+| `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. The scan refuses to run without the scope string. |
+
 ## Not built in this pass
 
 HR, legal, market, BI, ops and retail scenario tools are not in the tree. Shared primitives above are what they would sit on.

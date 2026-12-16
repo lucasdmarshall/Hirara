@@ -19,6 +19,9 @@ TOOL_NAMES = (
     "support_ingest",
     "support_triage",
     "support_reply_send",
+    "email_auth_check",
+    "tls_inspect",
+    "security_audit",
 )
 
 _DESCRIPTIONS = {
@@ -36,6 +39,9 @@ _DESCRIPTIONS = {
     "support_ingest": "Normalize support messages, including Zawgyi to Unicode, and keep the thread id.",
     "support_triage": "Categorize a message, cite a knowledge-base passage, and draft a template reply.",
     "support_reply_send": "Preview approved drafts, then send them. Irreversible.",
+    "email_auth_check": "Grade SPF, DKIM, DMARC, MTA-STS and TLS-RPT from records or live DNS.",
+    "tls_inspect": "Read a certificate and report expiry, names and a grade.",
+    "security_audit": "Combine mail and TLS findings into a scored memo. Requires a signed scope. Egress.",
 }
 
 
