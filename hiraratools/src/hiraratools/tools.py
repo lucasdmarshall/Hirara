@@ -28,6 +28,8 @@ TOOL_NAMES = (
     "resume_intake",
     "resume_shortlist",
     "interview_schedule",
+    "contract_review",
+    "contract_sign_request",
 )
 
 _DESCRIPTIONS = {
@@ -54,6 +56,8 @@ _DESCRIPTIONS = {
     "resume_intake": "Anonymize a resume and seal name, photo, age and gender.",
     "resume_shortlist": "Rank profiles from a rubric with cited evidence. Parse failures go to review.",
     "interview_schedule": "Propose interview slots, then book them after the preview token matches.",
+    "contract_review": "Redline two contract versions, flag playbook risks, and render a memo.",
+    "contract_sign_request": "Draft an e-sign envelope, then send it after the preview token matches.",
 }
 
 

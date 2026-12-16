@@ -148,6 +148,8 @@ from .client import (
     resume_intake,
     resume_shortlist,
     interview_schedule,
+    contract_review,
+    contract_sign_request,
     tools,
     transcribe,
     web_fetch,
@@ -288,6 +290,8 @@ __all__ = [
     "resume_intake",
     "resume_shortlist",
     "interview_schedule",
+    "contract_review",
+    "contract_sign_request",
 ]
 
 __version__ = "0.7.0"

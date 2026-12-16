@@ -5,6 +5,7 @@ mod hr;
 mod ingest;
 mod jobs;
 mod language;
+mod legal;
 mod matching;
 mod notify;
 mod qa;
@@ -46,6 +47,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "resume_intake" => hr::intake(&request),
         "resume_shortlist" => hr::shortlist(&request),
         "interview_schedule" => hr::schedule(&request),
+        "contract_review" => legal::review(&request),
+        "contract_sign_request" => legal::sign(&request),
         _ => Err(format!("unknown tool {action}")),
     }
 }

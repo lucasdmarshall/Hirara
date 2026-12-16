@@ -59,6 +59,13 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 | `resume_shortlist` | read | profiles, rubric must-haves and weights | ranked, borderline, review, fairness note | None. A parse failure is review, never a rejection. |
 | `interview_schedule` | irreversible | shortlist, panel, duration, window, timezone, busy | proposed slots and draft invites, then bookings | Draft invites go through `notify_send`. Booking is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
 
+## Legal
+
+| Tool | Tier | Inputs | Outputs | Python call-out |
+|---|---|---|---|---|
+| `contract_review` | ingest | two versions, clause types, playbook, language | redline, clause table with page refs, risk flags, memo HTML | The redline is `text_diff`. The memo is `report_render`, and PDF is `html_to_pdf`. |
+| `contract_sign_request` | irreversible | document, signers, connector, reminder_days | draft envelope, then sent status and a reminder job | Invites go through `notify_send`. The envelope is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
+
 ## Not built in this pass
 
-Legal, market, BI, ops and retail scenario tools are not in this commit. The shared primitives are what they sit on.
+Market, BI, ops and retail scenario tools are not in this commit.

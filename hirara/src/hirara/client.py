@@ -1250,6 +1250,12 @@ class Client:
     def interview_schedule(self, **extra) -> dict:
         return self.call("interview_schedule", dict(extra))
 
+    def contract_review(self, **extra) -> dict:
+        return self.call("contract_review", dict(extra))
+
+    def contract_sign_request(self, **extra) -> dict:
+        return self.call("contract_sign_request", dict(extra))
+
 
 # --- module-level convenience: `import hirara; hirara.web_search(...)` ---
 
@@ -1417,6 +1423,8 @@ action_tracker = _delegate("action_tracker")
 resume_intake = _delegate("resume_intake")
 resume_shortlist = _delegate("resume_shortlist")
 interview_schedule = _delegate("interview_schedule")
+contract_review = _delegate("contract_review")
+contract_sign_request = _delegate("contract_sign_request")
 call = _delegate("call")
 tools = _delegate("tools")
 health = _delegate("health")
