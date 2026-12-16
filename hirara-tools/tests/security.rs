@@ -332,3 +332,68 @@ fn tls_wildcard_does_not_match_a_different_registrable_name() {
     let bad = got["grade"] == "D" || got["notes"].to_string().contains("not in the certificate");
     assert!(bad, "{got}");
 }
+
+#[test]
+fn scope_authorization_is_an_hmac_under_the_hub_key() {
+    hirara_tools::install_scope_key("hub-scope-key");
+    let mut args = json!({
+        "client": "North",
+        "domain": "example.com",
+        "records": {"spf": "v=spf1 -all", "dmarc": "v=DMARC1; p=reject", "dkim": "v=DKIM1; p=abc"}
+    });
+    let scope = hirara_tools::security_scope_authorization(&args).unwrap();
+    args["scope_authorization"] = json!("forged");
+    let forged = call("security_audit", args.clone());
+    assert!(
+        forged["error"].as_str().unwrap_or("").contains("scope"),
+        "{forged}"
+    );
+    args["scope_authorization"] = json!(scope);
+    let allowed = call("security_audit", args);
+    assert!(allowed["error"].is_null(), "{allowed}");
+    let mut other = json!({"client": "South", "domain": "example.com"});
+    other["scope_authorization"] = json!(scope);
+    let moved = call("security_audit", other);
+    assert!(moved["error"].is_string(), "{moved}");
+}
+
+#[test]
+fn interview_token_binds_the_timezone() {
+    let preview = call(
+        "interview_schedule",
+        json!({
+            "shortlist": ["ada"],
+            "duration_min": 30,
+            "window": {"start": "2026-04-06T09:00:00Z", "end": "2026-04-06T12:00:00Z"},
+            "timezone": "UTC"
+        }),
+    );
+    let booked = call(
+        "interview_schedule",
+        json!({
+            "shortlist": ["ada"],
+            "duration_min": 30,
+            "window": {"start": "2026-04-06T09:00:00Z", "end": "2026-04-06T12:00:00Z"},
+            "timezone": "Asia/Yangon",
+            "confirm": true,
+            "preview_token": preview["preview_token"]
+        }),
+    );
+    assert_ne!(booked["status"], "booked", "{booked}");
+}
+
+#[test]
+fn competitor_snapshot_rejects_a_name_that_resolves_private() {
+    use std::net::IpAddr;
+    hirara_tools::set_host_fixture("evil.example", &[IpAddr::from([10, 1, 1, 1])]);
+    let db = std::env::temp_dir().join(format!("hirara-dns-{}.db", std::process::id()));
+    let got = call(
+        "competitor_snapshot",
+        json!({
+            "db": db,
+            "competitors": [{"name": "Acme", "pages": [{"url": "http://evil.example/latest", "text": ""}]}]
+        }),
+    );
+    assert!(!got.to_string().contains("evil.example"), "{got}");
+    let _ = std::fs::remove_file(db);
+}

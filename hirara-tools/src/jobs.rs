@@ -1,17 +1,18 @@
 //! A recurring job runner. `schedule` only stores reminders; this records due
 //! runs and their results. The caller supplies the tool result after it runs.
-use crate::util::open_db;
-use chrono::{DateTime, Timelike, Utc};
+use crate::util::with_db;
 use serde_json::{Value, json};
+use time::format_description::well_known::Rfc3339;
+use time::{Duration, OffsetDateTime, UtcOffset};
 
 pub fn run(v: &Value) -> Result<Value, String> {
     let db = v
         .get("db")
         .and_then(Value::as_str)
         .ok_or("db is required")?;
-    let conn = open_db(db)?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS jobs (
+    with_db(db, |conn| {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS jobs (
             name TEXT PRIMARY KEY,
             tool TEXT NOT NULL,
             args TEXT NOT NULL,
@@ -25,14 +26,15 @@ pub fn run(v: &Value) -> Result<Value, String> {
             status TEXT NOT NULL,
             result TEXT
         );",
-    )
-    .map_err(|e| e.to_string())?;
-    match v.get("op").and_then(Value::as_str).unwrap_or("create") {
-        "tick" => tick(&conn, v),
-        "complete" => complete(&conn, v),
-        "history" => history(&conn, v),
-        _ => create(&conn, v),
-    }
+        )
+        .map_err(|e| e.to_string())?;
+        match v.get("op").and_then(Value::as_str).unwrap_or("create") {
+            "tick" => tick(conn, v),
+            "complete" => complete(conn, v),
+            "history" => history(conn, v),
+            _ => create(conn, v),
+        }
+    })
 }
 
 fn create(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
@@ -58,10 +60,10 @@ fn create(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
     conn.execute(
         "INSERT INTO jobs (name, tool, args, schedule, next_run) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(name) DO UPDATE SET tool = excluded.tool, args = excluded.args, schedule = excluded.schedule, next_run = excluded.next_run",
-        (name, tool, args.to_string(), schedule, next.to_rfc3339()),
+        (name, tool, args.to_string(), schedule, stamp(next)?),
     )
     .map_err(|e| e.to_string())?;
-    Ok(json!({"name": name, "tool": tool, "next_run": next.to_rfc3339(), "error": null}))
+    Ok(json!({"name": name, "tool": tool, "next_run": stamp(next)?, "error": null}))
 }
 
 fn tick(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
@@ -84,23 +86,23 @@ fn tick(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
         .map_err(|e| e.to_string())?;
     let mut due = Vec::new();
     for (name, tool, args, schedule, next_run) in jobs {
-        let next = DateTime::parse_from_rfc3339(&next_run).map_err(|e| e.to_string())?;
-        if next.with_timezone(&Utc) > now {
+        let next = parse_rfc3339(&next_run)?;
+        if next > now {
             continue;
         }
         conn.execute(
             "INSERT INTO job_runs (name, started_at, status, result) VALUES (?1, ?2, 'running', NULL)",
-            (&name, now.to_rfc3339()),
+            (&name, stamp(now)?),
         )
         .map_err(|e| e.to_string())?;
         let id = conn.last_insert_rowid();
         let following = next_after(&schedule, now)?;
         conn.execute(
             "UPDATE jobs SET next_run = ?1 WHERE name = ?2",
-            (following.to_rfc3339(), &name),
+            (stamp(following)?, &name),
         )
         .map_err(|e| e.to_string())?;
-        due.push(json!({"run_id": id, "name": name, "tool": tool, "args": serde_json::from_str::<Value>(&args).unwrap_or(json!({}))}));
+        due.push(json!({"run_id": id, "name": name, "tool": tool, "args": redact_args(&args)}));
     }
     Ok(json!({"due": due, "error": null}))
 }
@@ -112,11 +114,15 @@ fn complete(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
         .ok_or("run_id is required")?;
     let result = v.get("result").cloned().unwrap_or(json!({}));
     let status = v.get("status").and_then(Value::as_str).unwrap_or("ok");
-    conn.execute(
-        "UPDATE job_runs SET status = ?1, result = ?2 WHERE id = ?3",
-        (status, result.to_string(), id),
-    )
-    .map_err(|e| e.to_string())?;
+    let changed = conn
+        .execute(
+            "UPDATE job_runs SET status = ?1, result = ?2 WHERE id = ?3",
+            (status, result.to_string(), id),
+        )
+        .map_err(|e| e.to_string())?;
+    if changed == 0 {
+        return Err(format!("run {id} was not found"));
+    }
     Ok(json!({"run_id": id, "status": status, "error": null}))
 }
 
@@ -143,39 +149,65 @@ fn history(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {
     Ok(json!({"name": name, "runs": rows, "error": null}))
 }
 
-fn parse_now(raw: Option<&str>) -> Result<DateTime<Utc>, String> {
+fn parse_rfc3339(text: &str) -> Result<OffsetDateTime, String> {
+    OffsetDateTime::parse(text, &Rfc3339)
+        .map(|t| t.to_offset(UtcOffset::UTC))
+        .map_err(|e| e.to_string())
+}
+
+fn stamp(t: OffsetDateTime) -> Result<String, String> {
+    t.format(&Rfc3339).map_err(|e| e.to_string())
+}
+
+fn redact_args(raw: &str) -> Value {
+    let mut value = serde_json::from_str::<Value>(raw).unwrap_or(json!({}));
+    if let Some(object) = value.as_object_mut() {
+        for key in ["password", "secret", "token", "api_key", "authorization"] {
+            if object.contains_key(key) {
+                object.insert(key.to_string(), json!("[redacted]"));
+            }
+        }
+    }
+    value
+}
+
+fn parse_now(raw: Option<&str>) -> Result<OffsetDateTime, String> {
     match raw {
-        Some(text) => DateTime::parse_from_rfc3339(text)
-            .map(|t| t.with_timezone(&Utc))
-            .map_err(|e| e.to_string()),
-        None => Ok(Utc::now()),
+        Some(text) => parse_rfc3339(text),
+        None => Ok(OffsetDateTime::now_utc()),
     }
 }
 
-fn next_after(schedule: &str, now: DateTime<Utc>) -> Result<DateTime<Utc>, String> {
+fn next_after(schedule: &str, now: OffsetDateTime) -> Result<OffsetDateTime, String> {
     if let Some(secs) = schedule.strip_prefix("interval:") {
         let secs: i64 = secs
             .parse()
             .map_err(|_| format!("bad interval {schedule}"))?;
-        return Ok(now + chrono::Duration::seconds(secs.max(1)));
+        return now
+            .checked_add(Duration::seconds(secs.max(1)))
+            .ok_or_else(|| "interval overflow".into());
     }
-    let mut cursor = now + chrono::Duration::minutes(1);
+    let mut cursor = now
+        .checked_add(Duration::minutes(1))
+        .ok_or("schedule overflow")?;
     for _ in 0..60 * 24 * 8 {
         if cron_match(schedule, cursor) {
             return Ok(cursor);
         }
-        cursor += chrono::Duration::minutes(1);
+        cursor = cursor
+            .checked_add(Duration::minutes(1))
+            .ok_or("schedule overflow")?;
     }
     Err(format!("cron {schedule} did not match within 8 days"))
 }
 
-fn cron_match(cron: &str, ts: DateTime<Utc>) -> bool {
+fn cron_match(cron: &str, ts: OffsetDateTime) -> bool {
     let parts: Vec<&str> = cron.split_whitespace().collect();
     if parts.len() != 5 {
         return false;
     }
-    field_match(parts[0], ts.minute())
-        && field_match(parts[1], ts.hour())
+    field_match(parts[0], u32::from(ts.minute()))
+        && field_match(parts[1], u32::from(ts.hour()))
         && parts[2] == "*"
         && parts[3] == "*"
         && parts[4] == "*"

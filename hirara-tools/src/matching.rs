@@ -27,13 +27,14 @@ pub fn run(v: &Value) -> Result<Value, String> {
     let mut matches = Vec::new();
     let mut mismatches = Vec::new();
     let mut unmatched_left = Vec::new();
+    let index = BlockIndex::build(right, &fields);
     for record in left {
         let mut best: Option<(usize, f64)> = None;
-        for (i, other) in right.iter().enumerate() {
+        for i in index.candidates(record, &fields) {
             if used[i] {
                 continue;
             }
-            let score = score_records(record, other, &fields, &tolerances);
+            let score = score_records(record, &right[i], &fields, &tolerances);
             if best.as_ref().is_none_or(|(_, s)| score > *s) {
                 best = Some((i, score));
             }
@@ -69,6 +70,69 @@ pub fn run(v: &Value) -> Result<Value, String> {
         "unmatched_right": unmatched_right,
         "error": null,
     }))
+}
+
+/// Exact keys plus a bounded trigram postings list. Each left record scores
+/// at most a fixed number of right records, so the match is linear in the
+/// size of the two lists.
+struct BlockIndex {
+    exact: std::collections::HashMap<String, Vec<usize>>,
+    grams: std::collections::HashMap<String, Vec<usize>>,
+}
+
+impl BlockIndex {
+    fn build(right: &[Value], fields: &[String]) -> Self {
+        let mut exact = std::collections::HashMap::<String, Vec<usize>>::new();
+        let mut grams = std::collections::HashMap::<String, Vec<usize>>::new();
+        for (i, record) in right.iter().enumerate() {
+            let key = block_key(record, fields);
+            exact.entry(key).or_default().push(i);
+            for gram in grams_of(&block_key(record, fields)) {
+                grams.entry(gram).or_default().push(i);
+            }
+        }
+        Self { exact, grams }
+    }
+
+    fn candidates(&self, record: &Value, fields: &[String]) -> Vec<usize> {
+        let key = block_key(record, fields);
+        let mut counts = std::collections::HashMap::<usize, usize>::new();
+        if let Some(hits) = self.exact.get(&key) {
+            for i in hits {
+                *counts.entry(*i).or_insert(0) += 8;
+            }
+        }
+        for gram in grams_of(&key) {
+            if let Some(hits) = self.grams.get(&gram) {
+                for i in hits {
+                    *counts.entry(*i).or_insert(0) += 1;
+                }
+            }
+        }
+        let mut ranked: Vec<(usize, usize)> = counts.into_iter().collect();
+        ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        ranked.into_iter().take(16).map(|(i, _)| i).collect()
+    }
+}
+
+fn block_key(record: &Value, fields: &[String]) -> String {
+    fields
+        .iter()
+        .filter_map(|field| record.get(field).map(|v| value_text(v).to_lowercase()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn grams_of(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+    if chars.len() < 3 {
+        return if text.is_empty() {
+            Vec::new()
+        } else {
+            vec![text.to_string()]
+        };
+    }
+    chars.windows(3).map(|w| w.iter().collect()).collect()
 }
 
 fn score_records(a: &Value, b: &Value, fields: &[String], tolerances: &Value) -> f64 {

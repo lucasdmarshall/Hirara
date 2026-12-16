@@ -1,114 +1,610 @@
 {
   "rubric": {
-    "overall": "0.35*quality + 0.20*speed + 0.15*performance + 0.30*security, one decimal",
-    "speed_p95_us": {"10": 50, "8": 250, "6": 1000, "4": 5000, "2": 50000},
-    "previous_average": 7.3,
-    "average": 7.6,
-    "note": "35 tools. Formula and bands match the previous scorecard."
+    "overall": "0.35*quality + 0.20*speed + 0.15*performance + 0.30*security, one decimal, half up",
+    "speed_p95_us": {
+      "10": 50,
+      "8": 250,
+      "6": 1000,
+      "4": 5000,
+      "2": 50000
+    },
+    "previous_average": 7.6,
+    "average": 8.0,
+    "note": "Unchanged component tuples keep the overall published at f85ffe9."
   },
   "latency_us": {
-    "source_ingest": {"p50": 6, "p95": 8},
-    "monitor_job": {"p50": 56, "p95": 89},
-    "notify_send": {"p50": 1, "p95": 3},
-    "record_match": {"p50": 3, "p95": 5},
-    "snapshot_store": {"p50": 320, "p95": 415},
-    "report_render": {"p50": 2, "p95": 3},
-    "language_normalize": {"p50": 0, "p95": 1},
-    "text_diff": {"p50": 2, "p95": 3},
-    "invoice_intake": {"p50": 3, "p95": 5},
-    "invoice_match_po": {"p50": 1, "p95": 2},
-    "invoice_post_accounting": {"p50": 1, "p95": 2},
-    "resume_intake": {"p50": 4, "p95": 5},
-    "resume_shortlist": {"p50": 3, "p95": 4},
-    "interview_schedule": {"p50": 11, "p95": 13},
-    "support_ingest": {"p50": 1, "p95": 1},
-    "support_triage": {"p50": 2, "p95": 3},
-    "support_reply_send": {"p50": 1, "p95": 1},
-    "contract_review": {"p50": 7, "p95": 17},
-    "contract_sign_request": {"p50": 4, "p95": 5},
-    "competitor_snapshot": {"p50": 340, "p95": 508},
-    "competitor_diff_report": {"p50": 137, "p95": 167},
-    "email_auth_check": {"p50": 3, "p95": 4},
-    "tls_inspect": {"p50": 5, "p95": 8},
-    "security_audit": {"p50": 9, "p95": 12},
-    "report_build": {"p50": 15, "p95": 22},
-    "report_deliver": {"p50": 3, "p95": 6},
-    "recording_transcribe": {"p50": 2, "p95": 3},
-    "call_qa_score": {"p50": 4, "p95": 7},
-    "action_tracker": {"p50": 375, "p95": 544},
-    "incident_diagnose": {"p50": 2, "p95": 3},
-    "incident_remediate": {"p50": 2, "p95": 3},
-    "incident_alert": {"p50": 2, "p95": 2},
-    "stock_scan": {"p50": 4, "p95": 5},
-    "receipt_digitize": {"p50": 1, "p95": 2},
-    "reorder_check": {"p50": 5, "p95": 6}
+    "source_ingest": {
+      "p50": 6,
+      "p95": 8
+    },
+    "monitor_job": {
+      "p50": 10,
+      "p95": 14
+    },
+    "notify_send": {
+      "p50": 1,
+      "p95": 2
+    },
+    "record_match": {
+      "p50": 5,
+      "p95": 9
+    },
+    "snapshot_store": {
+      "p50": 21,
+      "p95": 37
+    },
+    "report_render": {
+      "p50": 1,
+      "p95": 2
+    },
+    "language_normalize": {
+      "p50": 0,
+      "p95": 1
+    },
+    "text_diff": {
+      "p50": 2,
+      "p95": 5
+    },
+    "invoice_intake": {
+      "p50": 4,
+      "p95": 5
+    },
+    "invoice_match_po": {
+      "p50": 1,
+      "p95": 2
+    },
+    "invoice_post_accounting": {
+      "p50": 1,
+      "p95": 2
+    },
+    "resume_intake": {
+      "p50": 4,
+      "p95": 5
+    },
+    "resume_shortlist": {
+      "p50": 3,
+      "p95": 4
+    },
+    "interview_schedule": {
+      "p50": 13,
+      "p95": 16
+    },
+    "support_ingest": {
+      "p50": 1,
+      "p95": 2
+    },
+    "support_triage": {
+      "p50": 2,
+      "p95": 4
+    },
+    "support_reply_send": {
+      "p50": 1,
+      "p95": 1
+    },
+    "contract_review": {
+      "p50": 7,
+      "p95": 23
+    },
+    "contract_sign_request": {
+      "p50": 4,
+      "p95": 6
+    },
+    "competitor_snapshot": {
+      "p50": 27,
+      "p95": 41
+    },
+    "competitor_diff_report": {
+      "p50": 30,
+      "p95": 44
+    },
+    "email_auth_check": {
+      "p50": 3,
+      "p95": 4
+    },
+    "tls_inspect": {
+      "p50": 5,
+      "p95": 9
+    },
+    "security_audit": {
+      "p50": 9,
+      "p95": 13
+    },
+    "report_build": {
+      "p50": 15,
+      "p95": 24
+    },
+    "report_deliver": {
+      "p50": 3,
+      "p95": 6
+    },
+    "recording_transcribe": {
+      "p50": 2,
+      "p95": 3
+    },
+    "call_qa_score": {
+      "p50": 3,
+      "p95": 5
+    },
+    "action_tracker": {
+      "p50": 54,
+      "p95": 86
+    },
+    "incident_diagnose": {
+      "p50": 2,
+      "p95": 4
+    },
+    "incident_remediate": {
+      "p50": 2,
+      "p95": 4
+    },
+    "incident_alert": {
+      "p50": 2,
+      "p95": 4
+    },
+    "stock_scan": {
+      "p50": 5,
+      "p95": 6
+    },
+    "receipt_digitize": {
+      "p50": 1,
+      "p95": 2
+    },
+    "reorder_check": {
+      "p50": 5,
+      "p95": 6
+    }
   },
   "scale": {
-    "invoice_intake": {"n": [10, 100, 1000], "ms": [0, 0, 3], "rss_kb": [8692, 8840, 12300]},
-    "snapshot_store": {"n": 2000, "ms": 672, "rss_kb": 10156},
-    "text_diff_sentences": {"n": [40, 160, 640], "ms": [0, 0, 1], "shape": "quadratic DP"},
-    "record_match_pairs": {"n": [25, 75, 150], "ms": [0, 1, 6], "shape": "pairwise edit distance"}
+    "invoice_intake": {
+      "n": [
+        10,
+        100,
+        1000
+      ],
+      "ms": [
+        0,
+        0,
+        4
+      ],
+      "rss_kb": [
+        8764,
+        9056,
+        12516
+      ]
+    },
+    "snapshot_store": {
+      "n": 2000,
+      "ms": 57,
+      "rss_kb": 10376
+    },
+    "text_diff_sentences": {
+      "n": [
+        40,
+        160,
+        640
+      ],
+      "ms": [
+        0,
+        0,
+        0
+      ],
+      "shape": "linear histogram"
+    },
+    "record_match_pairs": {
+      "n": [
+        25,
+        75,
+        150
+      ],
+      "ms": [
+        0,
+        1,
+        3
+      ],
+      "shape": "blocked, at most 16 candidates"
+    }
   },
   "audit": {
     "advisories": 0,
-    "warnings": ["RUSTSEC-2026-0543 chrono 0.4.46 unmaintained, no fixed upgrade"],
-    "cargo_deny": "not installed",
-    "upgraded": {
-      "hickory-resolver": "0.26.4",
-      "hickory-proto": "0.26.4",
-      "zip": "9.9.0",
-      "libsqlite3-sys": "0.41.0",
-      "pyo3": "0.29.3"
-    }
+    "warnings": [],
+    "chrono": "replaced by time 0.3"
   },
   "categories": {
-    "shared": {"overall": 7.7, "previous": 7.3},
-    "accounts_payable": {"overall": 8.0, "previous": 7.6},
-    "hr": {"overall": 7.2, "previous": 7.0},
-    "support": {"overall": 7.9, "previous": 7.9},
-    "legal": {"overall": 7.7, "previous": 7.7},
-    "market": {"overall": 6.8, "previous": 6.3},
-    "security": {"overall": 7.4, "previous": 6.3},
-    "bi": {"overall": 8.1, "previous": 7.4},
-    "qa": {"overall": 7.4, "previous": 7.4},
-    "ops": {"overall": 7.9, "previous": 7.3},
-    "retail": {"overall": 7.8, "previous": 7.8}
+    "shared": {
+      "overall": 8.1,
+      "previous": 7.7
+    },
+    "accounts_payable": {
+      "overall": 8.2,
+      "previous": 8.0
+    },
+    "hr": {
+      "overall": 7.7,
+      "previous": 7.2
+    },
+    "support": {
+      "overall": 7.9,
+      "previous": 7.9
+    },
+    "legal": {
+      "overall": 7.7,
+      "previous": 7.7
+    },
+    "market": {
+      "overall": 7.6,
+      "previous": 6.8
+    },
+    "security": {
+      "overall": 8.3,
+      "previous": 7.4
+    },
+    "bi": {
+      "overall": 8.1,
+      "previous": 8.1
+    },
+    "qa": {
+      "overall": 7.6,
+      "previous": 7.4
+    },
+    "ops": {
+      "overall": 7.9,
+      "previous": 7.9
+    },
+    "retail": {
+      "overall": 8.1,
+      "previous": 7.8
+    }
   },
   "tools": [
-    {"name": "source_ingest", "category": "shared", "quality": 6, "speed": 10, "performance": 8, "security": 8, "overall": 7.7, "previous": {"quality": 6, "speed": 10, "performance": 8, "security": 4, "overall": 6.5}},
-    {"name": "monitor_job", "category": "shared", "quality": 6, "speed": 8, "performance": 8, "security": 7, "overall": 7.0, "previous": {"quality": 6, "speed": 8, "performance": 8, "security": 7, "overall": 7.0}},
-    {"name": "notify_send", "category": "shared", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 5, "overall": 7.3}},
-    {"name": "record_match", "category": "shared", "quality": 7, "speed": 10, "performance": 5, "security": 8, "overall": 7.6, "previous": {"quality": 7, "speed": 10, "performance": 5, "security": 8, "overall": 7.6}},
-    {"name": "snapshot_store", "category": "shared", "quality": 7, "speed": 6, "performance": 8, "security": 8, "overall": 7.2, "previous": {"quality": 7, "speed": 6, "performance": 8, "security": 8, "overall": 7.2}},
-    {"name": "report_render", "category": "shared", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2}},
-    {"name": "language_normalize", "category": "shared", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.9, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 8, "overall": 7.5}},
-    {"name": "text_diff", "category": "shared", "quality": 7, "speed": 10, "performance": 6, "security": 8, "overall": 7.8, "previous": {"quality": 6, "speed": 10, "performance": 6, "security": 8, "overall": 7.4}},
-    {"name": "invoice_intake", "category": "accounts_payable", "quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.6, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2}},
-    {"name": "invoice_match_po", "category": "accounts_payable", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 8, "overall": 7.5}},
-    {"name": "invoice_post_accounting", "category": "accounts_payable", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2}},
-    {"name": "resume_intake", "category": "hr", "quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.6, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 5, "overall": 6.9}},
-    {"name": "resume_shortlist", "category": "hr", "quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2}},
-    {"name": "interview_schedule", "category": "hr", "quality": 6, "speed": 10, "performance": 8, "security": 5, "overall": 6.8, "previous": {"quality": 6, "speed": 10, "performance": 8, "security": 5, "overall": 6.8}},
-    {"name": "support_ingest", "category": "support", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8}},
-    {"name": "support_triage", "category": "support", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8}},
-    {"name": "support_reply_send", "category": "support", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2}},
-    {"name": "contract_review", "category": "legal", "quality": 6, "speed": 10, "performance": 8, "security": 7, "overall": 7.4, "previous": {"quality": 6, "speed": 10, "performance": 8, "security": 7, "overall": 7.4}},
-    {"name": "contract_sign_request", "category": "legal", "quality": 7, "speed": 10, "performance": 9, "security": 7, "overall": 7.9, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 7, "overall": 7.9}},
-    {"name": "competitor_snapshot", "category": "market", "quality": 6, "speed": 6, "performance": 8, "security": 7, "overall": 6.6, "previous": {"quality": 6, "speed": 6, "performance": 8, "security": 4, "overall": 5.7}},
-    {"name": "competitor_diff_report", "category": "market", "quality": 6, "speed": 8, "performance": 8, "security": 7, "overall": 7.0, "previous": {"quality": 6, "speed": 8, "performance": 8, "security": 7, "overall": 7.0}},
-    {"name": "email_auth_check", "category": "security", "quality": 5, "speed": 10, "performance": 9, "security": 8, "overall": 7.5, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 5, "overall": 6.6}},
-    {"name": "tls_inspect", "category": "security", "quality": 5, "speed": 10, "performance": 9, "security": 8, "overall": 7.5, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 4, "overall": 6.3}},
-    {"name": "security_audit", "category": "security", "quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2, "previous": {"quality": 4, "speed": 10, "performance": 9, "security": 4, "overall": 6.0}},
-    {"name": "report_build", "category": "bi", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.9, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 4, "overall": 6.6}},
-    {"name": "report_deliver", "category": "bi", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2}},
-    {"name": "recording_transcribe", "category": "qa", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.8}},
-    {"name": "call_qa_score", "category": "qa", "quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.5, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.5}},
-    {"name": "action_tracker", "category": "qa", "quality": 7, "speed": 6, "performance": 8, "security": 7, "overall": 6.9, "previous": {"quality": 7, "speed": 6, "performance": 8, "security": 7, "overall": 6.9}},
-    {"name": "incident_diagnose", "category": "ops", "quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.5, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 7, "overall": 7.5}},
-    {"name": "incident_remediate", "category": "ops", "quality": 6, "speed": 10, "performance": 9, "security": 8, "overall": 7.9, "previous": {"quality": 6, "speed": 10, "performance": 9, "security": 6, "overall": 7.2}},
-    {"name": "incident_alert", "category": "ops", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 5, "overall": 7.3}},
-    {"name": "stock_scan", "category": "retail", "quality": 7, "speed": 10, "performance": 9, "security": 7, "overall": 7.9, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 7, "overall": 7.9}},
-    {"name": "receipt_digitize", "category": "retail", "quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2, "previous": {"quality": 5, "speed": 10, "performance": 9, "security": 7, "overall": 7.2}},
-    {"name": "reorder_check", "category": "retail", "quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2, "previous": {"quality": 7, "speed": 10, "performance": 9, "security": 8, "overall": 8.2}}
+    {
+      "name": "source_ingest",
+      "category": "shared",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 7.7,
+      "previous_overall": 7.7
+    },
+    {
+      "name": "monitor_job",
+      "category": "shared",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 7.7,
+      "previous_overall": 7.0
+    },
+    {
+      "name": "notify_send",
+      "category": "shared",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "record_match",
+      "category": "shared",
+      "quality": 7,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 8.1,
+      "previous_overall": 7.6
+    },
+    {
+      "name": "snapshot_store",
+      "category": "shared",
+      "quality": 7,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 8.1,
+      "previous_overall": 7.2
+    },
+    {
+      "name": "report_render",
+      "category": "shared",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "language_normalize",
+      "category": "shared",
+      "quality": 8,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.6,
+      "previous_overall": 7.9
+    },
+    {
+      "name": "text_diff",
+      "category": "shared",
+      "quality": 8,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 8.4,
+      "previous_overall": 7.8
+    },
+    {
+      "name": "invoice_intake",
+      "category": "accounts_payable",
+      "quality": 8,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 8.3,
+      "previous_overall": 7.6
+    },
+    {
+      "name": "invoice_match_po",
+      "category": "accounts_payable",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "invoice_post_accounting",
+      "category": "accounts_payable",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "resume_intake",
+      "category": "hr",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.6,
+      "previous_overall": 7.6
+    },
+    {
+      "name": "resume_shortlist",
+      "category": "hr",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.9,
+      "previous_overall": 7.2
+    },
+    {
+      "name": "interview_schedule",
+      "category": "hr",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 7.7,
+      "previous_overall": 6.8
+    },
+    {
+      "name": "support_ingest",
+      "category": "support",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 7.8,
+      "previous_overall": 7.8
+    },
+    {
+      "name": "support_triage",
+      "category": "support",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 7.8,
+      "previous_overall": 7.8
+    },
+    {
+      "name": "support_reply_send",
+      "category": "support",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "contract_review",
+      "category": "legal",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 7,
+      "overall": 7.4,
+      "previous_overall": 7.4
+    },
+    {
+      "name": "contract_sign_request",
+      "category": "legal",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.9,
+      "previous_overall": 7.9
+    },
+    {
+      "name": "competitor_snapshot",
+      "category": "market",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 8,
+      "overall": 7.7,
+      "previous_overall": 6.6
+    },
+    {
+      "name": "competitor_diff_report",
+      "category": "market",
+      "quality": 6,
+      "speed": 10,
+      "performance": 8,
+      "security": 7,
+      "overall": 7.4,
+      "previous_overall": 7.0
+    },
+    {
+      "name": "email_auth_check",
+      "category": "security",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 7.5
+    },
+    {
+      "name": "tls_inspect",
+      "category": "security",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 7.5
+    },
+    {
+      "name": "security_audit",
+      "category": "security",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 9,
+      "overall": 8.5,
+      "previous_overall": 7.2
+    },
+    {
+      "name": "report_build",
+      "category": "bi",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 7.9,
+      "previous_overall": 7.9
+    },
+    {
+      "name": "report_deliver",
+      "category": "bi",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "recording_transcribe",
+      "category": "qa",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 7.8,
+      "previous_overall": 7.8
+    },
+    {
+      "name": "call_qa_score",
+      "category": "qa",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.5,
+      "previous_overall": 7.5
+    },
+    {
+      "name": "action_tracker",
+      "category": "qa",
+      "quality": 7,
+      "speed": 8,
+      "performance": 8,
+      "security": 7,
+      "overall": 7.4,
+      "previous_overall": 6.9
+    },
+    {
+      "name": "incident_diagnose",
+      "category": "ops",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.5,
+      "previous_overall": 7.5
+    },
+    {
+      "name": "incident_remediate",
+      "category": "ops",
+      "quality": 6,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 7.9,
+      "previous_overall": 7.9
+    },
+    {
+      "name": "incident_alert",
+      "category": "ops",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    },
+    {
+      "name": "stock_scan",
+      "category": "retail",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 7.9,
+      "previous_overall": 7.9
+    },
+    {
+      "name": "receipt_digitize",
+      "category": "retail",
+      "quality": 8,
+      "speed": 10,
+      "performance": 9,
+      "security": 7,
+      "overall": 8.3,
+      "previous_overall": 7.2
+    },
+    {
+      "name": "reorder_check",
+      "category": "retail",
+      "quality": 7,
+      "speed": 10,
+      "performance": 9,
+      "security": 8,
+      "overall": 8.2,
+      "previous_overall": 8.2
+    }
   ]
 }

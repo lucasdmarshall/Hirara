@@ -38,7 +38,9 @@ fn invoice_fields_duplicates_and_po_mismatches() {
     assert_eq!(rows[0]["total"], "100.00");
     assert_eq!(rows[0]["line_items"].as_array().unwrap().len(), 1);
     assert_eq!(rows[1]["supplier"], "North");
-    assert_eq!(rows[2]["supplier"], "");
+    assert_eq!(rows[2]["supplier"], "Acme");
+    assert_eq!(rows[2]["number"], "INV-9");
+    assert_eq!(rows[2]["total"], "80");
     let blanks = call(
         "invoice_intake",
         json!({"dedupe_db": db, "invoices": [

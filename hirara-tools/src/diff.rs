@@ -70,64 +70,82 @@ fn collapse(text: &str) -> String {
 }
 
 fn diff(a: &[String], b: &[String]) -> (Vec<Value>, u32) {
-    let n = a.len();
-    let m = b.len();
-    let mut dp = vec![vec![0u32; m + 1]; n + 1];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            dp[i][j] = if a[i] == b[j] {
-                dp[i + 1][j + 1] + 1
-            } else {
-                dp[i + 1][j].max(dp[i][j + 1])
-            };
+    // Histogram anchors plus a linear scan. Unique lines are matched in order
+    // with one pass, so the cost stays linear in the number of segments.
+    let mut count_a: HashMap<&String, usize> = HashMap::new();
+    let mut count_b: HashMap<&String, usize> = HashMap::new();
+    for token in a {
+        *count_a.entry(token).or_insert(0) += 1;
+    }
+    for token in b {
+        *count_b.entry(token).or_insert(0) += 1;
+    }
+    let mut only_b: HashMap<&String, usize> = HashMap::new();
+    for (index, token) in b.iter().enumerate() {
+        if count_a.get(token) == Some(&1) && count_b.get(token) == Some(&1) {
+            only_b.insert(token, index);
         }
+    }
+    let mut anchor_b = vec![None; a.len()];
+    let mut last = None;
+    let mut in_order = 0u32;
+    for (index, token) in a.iter().enumerate() {
+        if let Some(&pos) = only_b.get(token)
+            && last.is_none_or(|prev| pos > prev)
+        {
+            anchor_b[index] = Some(pos);
+            last = Some(pos);
+            in_order += 1;
+        }
+    }
+    let mut matched_b = vec![false; b.len()];
+    for pos in anchor_b.iter().flatten() {
+        matched_b[*pos] = true;
     }
     let mut removed = Vec::new();
     let mut added = Vec::new();
-    let mut i = 0;
-    let mut j = 0;
-    while i < n && j < m {
-        if a[i] == b[j] {
-            i += 1;
-            j += 1;
-        } else if dp[i + 1][j] >= dp[i][j + 1] {
-            removed.push((i, a[i].clone()));
-            i += 1;
-        } else {
-            added.push((j, b[j].clone()));
-            j += 1;
+    let mut spare_b: HashMap<&String, Vec<usize>> = HashMap::new();
+    for (index, token) in b.iter().enumerate() {
+        if !matched_b[index] {
+            spare_b.entry(token).or_default().push(index);
         }
     }
-    while i < n {
-        removed.push((i, a[i].clone()));
-        i += 1;
-    }
-    while j < m {
-        added.push((j, b[j].clone()));
-        j += 1;
-    }
-    let mut used_add = vec![false; added.len()];
-    let mut changes = Vec::new();
-    for (section, text) in &removed {
-        if let Some(pos) = added
-            .iter()
-            .enumerate()
-            .position(|(k, (_, other))| !used_add[k] && other == text)
+    for (index, token) in a.iter().enumerate() {
+        if anchor_b[index].is_some() {
+            continue;
+        }
+        if let Some(spots) = spare_b.get_mut(token)
+            && let Some(pos) = spots.pop()
         {
-            used_add[pos] = true;
+            matched_b[pos] = true;
+            removed.push((index, token.clone(), true));
+        } else {
+            removed.push((index, token.clone(), false));
+        }
+    }
+    for (index, token) in b.iter().enumerate() {
+        if !matched_b[index] {
+            added.push((index, token.clone()));
+        }
+    }
+    let mut changes = Vec::new();
+    for (section, text, moved) in &removed {
+        if *moved {
             changes.push(json!({"kind": "moved", "section": format!("s{section}"), "text": text}));
         } else {
             changes
                 .push(json!({"kind": "removed", "section": format!("s{section}"), "text": text}));
         }
     }
-    for (k, (section, text)) in added.iter().enumerate() {
-        if used_add[k] {
-            continue;
-        }
+    for (section, text) in &added {
         changes.push(json!({"kind": "added", "section": format!("s{section}"), "text": text}));
     }
-    // Adjacent remove+add of different text at the same neighbourhood is a modification.
+    let lcs = in_order;
+    let folded = fold_changes(&changes);
+    (folded, lcs)
+}
+
+fn fold_changes(changes: &[Value]) -> Vec<Value> {
     let mut folded = Vec::new();
     let mut skip = HashMap::<usize, bool>::new();
     for (idx, change) in changes.iter().enumerate() {
@@ -149,8 +167,7 @@ fn diff(a: &[String], b: &[String]) -> (Vec<Value>, u32) {
         }
         folded.push(change.clone());
     }
-    let lcs = if n == 0 || m == 0 { 0 } else { dp[0][0] };
-    (folded, lcs)
+    folded
 }
 
 #[cfg(test)]

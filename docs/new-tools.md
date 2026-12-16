@@ -41,7 +41,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 |---|---|---|---|---|
 | `email_auth_check` | egress | domain, records or live, dkim selectors | pass/warn/fail and a fix per check | None. Live TXT lookup uses `hickory-resolver`. Tests pass the records in. |
 | `tls_inspect` | egress | pem, host, now | subject, issuer, SANs, days to expiry, grade | None. Parsing uses `x509-parser`. A live handshake is not required for the grade. |
-| `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. `scope_authorization` must be the sha256 of `client`, `domain`, `domains` and `hosts`. The hub still requires approval because the tool is irreversible. |
+| `security_audit` | egress, raised to irreversible | client, records, optional pem, scope_authorization | findings, score, HTML memo | `html_to_pdf` for the branded PDF. `scope_authorization` must be the HMAC-SHA256 of `client`, `domain`, `domains` and `hosts` under the key the hub installed (`HIRARA_SCOPE_KEY` or `install_scope_key`). The request cannot carry the key. The hub still requires approval because the tool is irreversible. |
 
 ## Meeting and call QA
 
@@ -57,7 +57,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 |---|---|---|---|---|
 | `resume_intake` | ingest | resumes with extracted text | anonymized profile, sealed name/photo/age/gender, evidence with page refs | `pdf_read` or `office_read` when the text is missing. Ranking never sees the sealed fields. Those values are also stripped from evidence quotes. |
 | `resume_shortlist` | read | profiles, rubric must-haves and weights | ranked, borderline, review, fairness note | None. A parse failure is review, never a rejection. |
-| `interview_schedule` | irreversible | shortlist, panel, duration, window, timezone, busy | proposed slots and draft invites, then bookings | Draft invites go through `notify_send`. Booking is `connector_call`. Reminders are a `monitor_job`. The batch hash is `batch_digest`. |
+| `interview_schedule` | irreversible | shortlist, panel, duration, window, timezone, busy | proposed slots and draft invites, then bookings | Draft invites go through `notify_send`. Booking is `connector_call`. Reminders are a `monitor_job`. The batch hash covers the slot and the timezone. |
 
 ## Legal
 
@@ -70,7 +70,7 @@ Approvals already bind to `sha256` of the canonical `{tool, args}`. `batch_diges
 
 | Tool | Tier | Inputs | Outputs | Python call-out |
 |---|---|---|---|---|
-| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a public http(s) URL and no text. Link-local, private, and loopback hosts are not emitted. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
+| `competitor_snapshot` | write | competitors with page text, news, db, at | stored version, prices, features, news | `web_fetch` when a page has a public http(s) URL and no text. Hostnames are resolved; a literal or resolved address that is not globally routable is not emitted. Parsing the price and feature lines is Rust. Storage is `snapshot_store`. |
 | `competitor_diff_report` | read | db, competitor, threshold, format | changes above the threshold, HTML, chart callout | `report_render` builds the digest. `chart_render` draws the trend when format asks for it. |
 
 ## BI

@@ -31,7 +31,15 @@ fn check(name: &str, status: &str, detail: &str, fix: &str) -> Value {
 
 fn grade_spf(raw: Option<&str>) -> Value {
     match raw {
-        Some(text) if text.contains("-all") => check("spf", "pass", text, ""),
+        Some(text) if text.contains("+all") => check(
+            "spf",
+            "fail",
+            text,
+            "Remove +all. It authorizes every sender.",
+        ),
+        Some(text) if text.contains("v=spf1") && text.contains("-all") => {
+            check("spf", "pass", text, "")
+        }
         Some(text) if text.contains("~all") || text.contains("?all") => check(
             "spf",
             "warn",
@@ -177,13 +185,17 @@ pub fn tls_inspect(v: &Value) -> Result<Value, String> {
     let subject = cert.subject().to_string();
     let issuer = cert.issuer().to_string();
     let not_after = cert.validity().not_after.timestamp();
+    let not_before = cert.validity().not_before.timestamp();
     let now = v.get("now").and_then(Value::as_i64).unwrap_or(0);
     let days = (not_after - now) / 86_400;
     let sans = san_names(&cert);
     let host_ok = host.is_empty() || sans.iter().any(|san| host_matches(host, san));
     let mut grade = "A";
     let mut notes = Vec::new();
-    if days < 0 {
+    if now < not_before {
+        grade = "F";
+        notes.push("certificate is not yet valid");
+    } else if days < 0 {
         grade = "F";
         notes.push("certificate has expired");
     } else if days < 14 {
@@ -193,6 +205,13 @@ pub fn tls_inspect(v: &Value) -> Result<Value, String> {
     if !host_ok {
         grade = "D";
         notes.push("host is not in the certificate names");
+    }
+    let signature = cert.signature_algorithm.algorithm.to_id_string();
+    if signature.ends_with("1.1.5") || signature.contains("1.3.14.3.2.29") {
+        notes.push("signature uses SHA-1");
+        if grade == "A" || grade == "B" {
+            grade = "C";
+        }
     }
     if subject == issuer {
         notes.push("certificate is self-signed");
@@ -283,12 +302,16 @@ fn san_names(cert: &X509Certificate) -> Vec<String> {
     names
 }
 
-pub fn expected_scope(v: &Value) -> String {
+pub fn expected_scope(v: &Value) -> Result<String, String> {
     let client = v.get("client").and_then(Value::as_str).unwrap_or("");
     let domain = v.get("domain").and_then(Value::as_str).unwrap_or("");
     let domains = csv_field(v.get("domains"));
     let hosts = csv_field(v.get("hosts"));
-    crate::util::sha256_hex(format!("{client}\n{domain}\n{domains}\n{hosts}").as_bytes())
+    let key = crate::util::scope_key()?;
+    Ok(crate::util::hmac_sha256_hex(
+        &key,
+        format!("{client}\n{domain}\n{domains}\n{hosts}").as_bytes(),
+    ))
 }
 
 fn csv_field(value: Option<&Value>) -> String {
@@ -312,7 +335,10 @@ pub fn audit(v: &Value) -> Result<Value, String> {
     if scope.trim().is_empty() {
         return Ok(json!({"error": "a signed scope authorization is required before a scan"}));
     }
-    if scope != expected_scope(v) {
+    let Ok(expected) = expected_scope(v) else {
+        return Ok(json!({"error": "the hub scope key is not configured"}));
+    };
+    if scope != expected {
         return Ok(
             json!({"error": "scope authorization does not cover this client, domain and hosts"}),
         );

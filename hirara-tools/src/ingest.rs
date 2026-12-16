@@ -1,6 +1,6 @@
 //! Deduped intake. Plain text and mbox bodies are read here. PDF, images,
 //! Office files and .eml are routed to the existing Python readers.
-use crate::util::{open_db, sha256_hex};
+use crate::util::{sha256_hex, with_db};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Read;
@@ -40,34 +40,36 @@ pub fn run(v: &Value) -> Result<Value, String> {
     let db = v.get("dedupe_db").and_then(Value::as_str);
     let mut duplicates = 0;
     if let Some(db) = db {
-        let conn = open_db(db)?;
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS ingested (sha256 TEXT PRIMARY KEY, path TEXT NOT NULL)",
-        )
-        .map_err(|e| e.to_string())?;
-        for item in &mut items {
-            let hash = item["sha256"].as_str().unwrap_or("");
-            if !seen_here.insert(hash.to_string()) {
-                item["duplicate_of"] = json!("batch");
-                duplicates += 1;
-                continue;
+        with_db(db, |conn| {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS ingested (sha256 TEXT PRIMARY KEY, path TEXT NOT NULL)",
+            )
+            .map_err(|e| e.to_string())?;
+            for item in &mut items {
+                let hash = item["sha256"].as_str().unwrap_or("");
+                if !seen_here.insert(hash.to_string()) {
+                    item["duplicate_of"] = json!("batch");
+                    duplicates += 1;
+                    continue;
+                }
+                let known: Result<String, _> = conn.query_row(
+                    "SELECT path FROM ingested WHERE sha256 = ?1",
+                    [hash],
+                    |row| row.get(0),
+                );
+                if let Ok(first) = known {
+                    item["duplicate_of"] = json!(first);
+                    duplicates += 1;
+                } else {
+                    conn.execute(
+                        "INSERT INTO ingested (sha256, path) VALUES (?1, ?2)",
+                        (hash, item["path"].as_str().unwrap_or("")),
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
             }
-            let known: Result<String, _> = conn.query_row(
-                "SELECT path FROM ingested WHERE sha256 = ?1",
-                [hash],
-                |row| row.get(0),
-            );
-            if let Ok(first) = known {
-                item["duplicate_of"] = json!(first);
-                duplicates += 1;
-            } else {
-                conn.execute(
-                    "INSERT INTO ingested (sha256, path) VALUES (?1, ?2)",
-                    (hash, item["path"].as_str().unwrap_or("")),
-                )
-                .map_err(|e| e.to_string())?;
-            }
-        }
+            Ok(())
+        })?;
     }
     Ok(json!({
         "items": items,
@@ -112,8 +114,9 @@ fn collect(
             .modified()
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        && let Ok(cutoff) = chrono::DateTime::parse_from_rfc3339(since)
-        && (modified.as_secs() as i64) < cutoff.timestamp()
+        && let Ok(cutoff) =
+            time::OffsetDateTime::parse(since, &time::format_description::well_known::Rfc3339)
+        && (modified.as_secs() as i64) < cutoff.unix_timestamp()
     {
         return Ok(());
     }

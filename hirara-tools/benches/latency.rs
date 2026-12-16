@@ -28,8 +28,10 @@ fn main() {
     let db = std::env::temp_dir().join(format!("hirara-bench-{}.db", std::process::id()));
     let path = db.to_string_lossy().to_string();
     let _ = std::fs::remove_file(&path);
+    hirara_tools::install_scope_key("hub-scope-key");
     let mut audit = json!({"client": "North", "domain": "example.com", "records": {"spf": "v=spf1 -all", "dmarc": "v=DMARC1; p=none"}});
-    audit["scope_authorization"] = json!(hirara_tools::security_scope_authorization(&audit));
+    audit["scope_authorization"] =
+        json!(hirara_tools::security_scope_authorization(&audit).unwrap());
     let cases = vec![
         ("language_normalize", json!({"text": "Where is my order?"})),
         (

@@ -1,5 +1,5 @@
 //! Call QA on transcripts the existing transcribe tool already produced.
-use crate::util::open_db;
+use crate::util::with_db;
 use serde_json::{Value, json};
 
 pub fn transcribe(v: &Value) -> Result<Value, String> {
@@ -160,65 +160,67 @@ pub fn tracker(v: &Value) -> Result<Value, String> {
         .get("db")
         .and_then(Value::as_str)
         .ok_or("db is required")?;
-    let conn = open_db(db)?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS actions (
+    with_db(db, |conn| {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS actions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             owner TEXT,
             due TEXT,
             status TEXT NOT NULL
         )",
-    )
-    .map_err(|e| e.to_string())?;
-    if let Some(items) = v.get("items").and_then(Value::as_array) {
-        for item in items {
-            conn.execute(
-                "INSERT INTO actions (title, owner, due, status) VALUES (?1, ?2, ?3, 'open')",
-                (
-                    item.get("title").and_then(Value::as_str).unwrap_or(""),
-                    item.get("owner").and_then(Value::as_str).unwrap_or(""),
-                    item.get("due").and_then(Value::as_str).unwrap_or(""),
-                ),
-            )
-            .map_err(|e| e.to_string())?;
-        }
-    }
-    if let Some(id) = v.get("done_id").and_then(Value::as_i64) {
-        conn.execute("UPDATE actions SET status = 'done' WHERE id = ?1", [id])
-            .map_err(|e| e.to_string())?;
-    }
-    let now = v.get("now").and_then(Value::as_str).unwrap_or("");
-    let mut stmt = conn
-        .prepare("SELECT id, title, owner, due, status FROM actions ORDER BY id")
+        )
         .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
-            ))
-        })
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-    let mut open = Vec::new();
-    let mut done = Vec::new();
-    let mut overdue = Vec::new();
-    for (id, title, owner, due, status) in rows {
-        let item = json!({"id": id, "title": title, "owner": owner, "due": due, "status": status});
-        if status == "done" {
-            done.push(item);
-        } else if !now.is_empty() && !due.is_empty() && due.as_str() < now {
-            overdue.push(item);
-        } else {
-            open.push(item);
+        if let Some(items) = v.get("items").and_then(Value::as_array) {
+            for item in items {
+                conn.execute(
+                    "INSERT INTO actions (title, owner, due, status) VALUES (?1, ?2, ?3, 'open')",
+                    (
+                        item.get("title").and_then(Value::as_str).unwrap_or(""),
+                        item.get("owner").and_then(Value::as_str).unwrap_or(""),
+                        item.get("due").and_then(Value::as_str).unwrap_or(""),
+                    ),
+                )
+                .map_err(|e| e.to_string())?;
+            }
         }
-    }
-    Ok(json!({"open": open, "done": done, "overdue": overdue, "error": null}))
+        if let Some(id) = v.get("done_id").and_then(Value::as_i64) {
+            conn.execute("UPDATE actions SET status = 'done' WHERE id = ?1", [id])
+                .map_err(|e| e.to_string())?;
+        }
+        let now = v.get("now").and_then(Value::as_str).unwrap_or("");
+        let mut stmt = conn
+            .prepare("SELECT id, title, owner, due, status FROM actions ORDER BY id")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        let mut open = Vec::new();
+        let mut done = Vec::new();
+        let mut overdue = Vec::new();
+        for (id, title, owner, due, status) in rows {
+            let item =
+                json!({"id": id, "title": title, "owner": owner, "due": due, "status": status});
+            if status == "done" {
+                done.push(item);
+            } else if !now.is_empty() && !due.is_empty() && due.as_str() < now {
+                overdue.push(item);
+            } else {
+                open.push(item);
+            }
+        }
+        Ok(json!({"open": open, "done": done, "overdue": overdue, "error": null}))
+    })
 }
 
 #[cfg(test)]

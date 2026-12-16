@@ -64,7 +64,13 @@ pub fn zawgyi_to_unicode(text: &str) -> String {
     let mut out = String::new();
     let mut i = 0;
     while i < chars.len() {
-        if chars[i] == '\u{1031}' && chars.get(i + 1).is_some_and(|c| is_consonant(*c)) {
+        if chars[i] == '\u{1033}' {
+            out.push('\u{102F}');
+            i += 1;
+        } else if chars[i] == '\u{1034}' {
+            out.push('\u{1030}');
+            i += 1;
+        } else if chars[i] == '\u{1031}' && chars.get(i + 1).is_some_and(|c| is_consonant(*c)) {
             let mut j = i + 1;
             out.push(chars[j]);
             j += 1;
@@ -94,6 +100,7 @@ mod tests {
         assert_eq!(detect("မင်္ဂလာပါ"), "unicode");
         assert_eq!(detect("order မင်္ဂလာပါ"), "mixed");
         assert_eq!(detect("\u{1033}"), "zawgyi");
+        assert_eq!(zawgyi_to_unicode("\u{1019}\u{1033}"), "\u{1019}\u{102F}");
         let zawgyi = "\u{1031}\u{1019}";
         assert_eq!(detect(zawgyi), "zawgyi");
         assert_eq!(zawgyi_to_unicode(zawgyi), "\u{1019}\u{1031}");

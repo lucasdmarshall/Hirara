@@ -1,5 +1,5 @@
 //! Versioned JSON snapshots in SQLite.
-use crate::util::open_db;
+use crate::util::with_db;
 use serde_json::{Value, json};
 
 pub fn run(v: &Value) -> Result<Value, String> {
@@ -7,22 +7,23 @@ pub fn run(v: &Value) -> Result<Value, String> {
         .get("db")
         .and_then(Value::as_str)
         .ok_or("db is required")?;
-    let conn = open_db(db)?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS snapshots (
+    with_db(db, |conn| {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS snapshots (
             name TEXT NOT NULL,
             version INTEGER NOT NULL,
             taken_at TEXT NOT NULL,
             payload TEXT NOT NULL,
             PRIMARY KEY (name, version)
         )",
-    )
-    .map_err(|e| e.to_string())?;
-    match v.get("op").and_then(Value::as_str).unwrap_or("put") {
-        "history" => history(&conn, v),
-        "diff" => diff(&conn, v),
-        _ => put(&conn, v),
-    }
+        )
+        .map_err(|e| e.to_string())?;
+        match v.get("op").and_then(Value::as_str).unwrap_or("put") {
+            "history" => history(conn, v),
+            "diff" => diff(conn, v),
+            _ => put(conn, v),
+        }
+    })
 }
 
 fn put(conn: &rusqlite::Connection, v: &Value) -> Result<Value, String> {

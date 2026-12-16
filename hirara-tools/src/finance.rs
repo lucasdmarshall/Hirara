@@ -1,6 +1,6 @@
 //! Accounts payable. Invoice text is already extracted (pdf_read / ocr_read /
 //! office_read). This module parses, matches and drafts the ledger entry.
-use crate::util::{open_db, sha256_hex};
+use crate::util::{sha256_hex, with_db};
 use serde_json::{Value, json};
 
 pub fn intake(v: &Value) -> Result<Value, String> {
@@ -9,53 +9,60 @@ pub fn intake(v: &Value) -> Result<Value, String> {
         .and_then(Value::as_array)
         .ok_or("invoices must be a list")?;
     let db = v.get("dedupe_db").and_then(Value::as_str);
-    let conn = db.map(open_db).transpose()?;
-    if let Some(conn) = &conn {
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS invoices (
-                sha256 TEXT PRIMARY KEY,
-                supplier TEXT,
-                number TEXT,
-                total TEXT
-            )",
-        )
-        .map_err(|e| e.to_string())?;
-    }
     let mut out = Vec::new();
-    for invoice in invoices {
-        let text = invoice.get("text").and_then(Value::as_str).unwrap_or("");
-        let parsed = parse_invoice(text);
-        let hash = sha256_hex(text.as_bytes());
-        let mut duplicate_of = Value::Null;
-        if let Some(conn) = &conn {
-            let key = format!("{}|{}|{}", parsed.supplier, parsed.number, parsed.total);
-            let known: Result<(String,), _> = conn.query_row(
-                "SELECT sha256 FROM invoices WHERE sha256 = ?1 OR (?2 != '' AND ?3 != '' AND ?4 != '' AND supplier = ?2 AND number = ?3 AND total = ?4)",
-                (&hash, &parsed.supplier, &parsed.number, &parsed.total),
-                |row| Ok((row.get(0)?,)),
-            );
-            if let Ok((first,)) = known {
-                duplicate_of = json!(first);
-            } else {
-                conn.execute(
-                    "INSERT INTO invoices (sha256, supplier, number, total) VALUES (?1, ?2, ?3, ?4)",
-                    (&hash, &parsed.supplier, &parsed.number, &parsed.total),
-                )
-                .map_err(|e| e.to_string())?;
-                let _ = key;
-            }
+    let record = |conn: Option<&rusqlite::Connection>,
+                  out: &mut Vec<Value>|
+     -> Result<(), String> {
+        if let Some(conn) = conn {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS invoices (
+                    sha256 TEXT PRIMARY KEY,
+                    supplier TEXT,
+                    number TEXT,
+                    total TEXT
+                )",
+            )
+            .map_err(|e| e.to_string())?;
         }
-        out.push(json!({
-            "id": invoice.get("id").cloned().unwrap_or(json!(hash)),
-            "sha256": hash,
-            "supplier": parsed.supplier,
-            "number": parsed.number,
-            "total": parsed.total,
-            "bank": parsed.bank,
-            "line_items": parsed.lines,
-            "confidence": parsed.confidence,
-            "duplicate_of": duplicate_of,
-        }));
+        for invoice in invoices {
+            let text = invoice.get("text").and_then(Value::as_str).unwrap_or("");
+            let parsed = parse_invoice(text);
+            let hash = sha256_hex(text.as_bytes());
+            let mut duplicate_of = Value::Null;
+            if let Some(conn) = conn {
+                let known: Result<(String,), _> = conn.query_row(
+                    "SELECT sha256 FROM invoices WHERE sha256 = ?1 OR (?2 != '' AND ?3 != '' AND ?4 != '' AND supplier = ?2 AND number = ?3 AND total = ?4)",
+                    (&hash, &parsed.supplier, &parsed.number, &parsed.total),
+                    |row| Ok((row.get(0)?,)),
+                );
+                if let Ok((first,)) = known {
+                    duplicate_of = json!(first);
+                } else {
+                    conn.execute(
+                        "INSERT INTO invoices (sha256, supplier, number, total) VALUES (?1, ?2, ?3, ?4)",
+                        (&hash, &parsed.supplier, &parsed.number, &parsed.total),
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
+            }
+            out.push(json!({
+                "id": invoice.get("id").cloned().unwrap_or(json!(hash)),
+                "sha256": hash,
+                "supplier": parsed.supplier,
+                "number": parsed.number,
+                "total": parsed.total,
+                "bank": parsed.bank,
+                "line_items": parsed.lines,
+                "confidence": parsed.confidence,
+                "duplicate_of": duplicate_of,
+            }));
+        }
+        Ok(())
+    };
+    if let Some(db) = db {
+        with_db(db, |conn| record(Some(conn), &mut out))?;
+    } else {
+        record(None, &mut out)?;
     }
     Ok(json!({"invoices": out, "error": null}))
 }
@@ -99,10 +106,53 @@ fn parse_invoice(text: &str) -> Parsed {
 }
 
 fn field(text: &str, label: &str) -> String {
-    text.lines()
-        .find_map(|line| line.strip_prefix(&format!("{label}:")))
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
+    let labeled = text.lines().find_map(|line| {
+        let line = line.trim();
+        let rest = line
+            .strip_prefix(&format!("{label}:"))
+            .or_else(|| line.strip_prefix(&format!("{label} -")))
+            .or_else(|| line.strip_prefix(&format!("{label} #")))?;
+        let value = rest.trim().trim_start_matches('$').trim();
+        if value.is_empty() {
+            None
+        } else {
+            Some(value.to_string())
+        }
+    });
+    if let Some(value) = labeled {
+        return value;
+    }
+    if label == "Invoice" {
+        return capture_after(text, &["invoice number ", "invoice no ", "invoice # "]);
+    }
+    if label == "Supplier" {
+        return capture_after(text, &["from "]);
+    }
+    if label == "Total" {
+        let raw = capture_after(text, &["total usd ", "total $", "amount due "]);
+        return raw
+            .trim_start_matches('$')
+            .trim_end_matches(['.', ','])
+            .to_string();
+    }
+    String::new()
+}
+
+fn capture_after(text: &str, prefixes: &[&str]) -> String {
+    let lower = text.to_lowercase();
+    for prefix in prefixes {
+        if let Some(start) = lower.find(prefix) {
+            let rest = text[start + prefix.len()..].trim();
+            let token = rest
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .find(|part| !part.is_empty())
+                .unwrap_or("");
+            if !token.is_empty() {
+                return token.to_string();
+            }
+        }
+    }
+    String::new()
 }
 
 pub fn match_po(v: &Value) -> Result<Value, String> {

@@ -24,6 +24,8 @@ use pyo3::prelude::*;
 use serde_json::{Value, json};
 
 pub use security::expected_scope as security_scope_authorization;
+pub use ssrf::set_host_fixture;
+pub use util::install_scope_key;
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
     let action = request

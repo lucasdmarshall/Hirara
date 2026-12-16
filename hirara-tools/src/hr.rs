@@ -128,7 +128,11 @@ pub fn shortlist(v: &Value) -> Result<Value, String> {
                     .to_lowercase()
                     .contains(skill)
             });
-            earned += weight;
+            earned += if quote.is_some() {
+                weight
+            } else {
+                weight * 0.5
+            };
             cited.push(json!({"skill": skill, "weight": weight, "quote": quote.map(|q| q.get("quote").cloned().unwrap_or(Value::Null)).unwrap_or(Value::Null), "page": quote.and_then(|q| q.get("page").cloned())}));
         }
         let score = if possible == 0.0 {
@@ -178,16 +182,18 @@ pub fn schedule(v: &Value) -> Result<Value, String> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let timezone = v.get("timezone").and_then(Value::as_str).unwrap_or("UTC");
     let mut slots = Vec::new();
-    let mut cursor = chrono::DateTime::parse_from_rfc3339(start).map_err(|e| e.to_string())?;
-    let limit = chrono::DateTime::parse_from_rfc3339(end).map_err(|e| e.to_string())?;
-    while cursor + chrono::Duration::minutes(duration) <= limit && slots.len() < 3 {
-        let slot_end = cursor + chrono::Duration::minutes(duration);
+    let mut cursor = parse_when(start)?;
+    let limit = parse_when(end)?;
+    let step = time::Duration::minutes(duration);
+    while cursor.checked_add(step).is_some_and(|end| end <= limit) && slots.len() < 3 {
+        let slot_end = cursor.checked_add(step).ok_or("slot overflow")?;
         let blocked = busy.iter().any(|item| overlaps(cursor, slot_end, item));
         if !blocked {
-            slots.push(json!({"start": cursor.to_rfc3339(), "end": slot_end.to_rfc3339(), "panel": v.get("panel").cloned().unwrap_or(json!([]))}));
+            slots.push(json!({"start": stamp(cursor)?, "end": stamp(slot_end)?, "panel": v.get("panel").cloned().unwrap_or(json!([])), "timezone": timezone}));
         }
-        cursor += chrono::Duration::minutes(duration);
+        cursor = slot_end;
     }
     let invites: Vec<Value> = people
         .iter()
@@ -196,13 +202,14 @@ pub fn schedule(v: &Value) -> Result<Value, String> {
             notify::run(&json!({
                 "to": format!("{who}@shortlist.invalid"),
                 "subject": "Interview",
-                "body": format!("{duration} minutes, timezone {}", v.get("timezone").and_then(Value::as_str).unwrap_or("UTC")),
-            })).unwrap_or(json!({}))
+                "body": format!("{duration} minutes, timezone {timezone}"),
+            }))
+            .unwrap_or(json!({}))
         })
         .collect();
     let call_values: Vec<Value> = slots
         .iter()
-        .map(|slot| json!({"shortlist": people, "slot": slot}))
+        .map(|slot| json!({"shortlist": people, "slot": slot, "timezone": timezone}))
         .collect();
     let refs: Vec<(&str, &Value)> = call_values
         .iter()
@@ -234,19 +241,21 @@ fn line_value(text: &str, label: &str) -> String {
         .to_string()
 }
 
-fn overlaps(
-    start: chrono::DateTime<chrono::FixedOffset>,
-    end: chrono::DateTime<chrono::FixedOffset>,
-    busy: &Value,
-) -> bool {
-    let Ok(busy_start) = chrono::DateTime::parse_from_rfc3339(
-        busy.get("start").and_then(Value::as_str).unwrap_or(""),
-    ) else {
+fn parse_when(text: &str) -> Result<time::OffsetDateTime, String> {
+    time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339)
+        .map_err(|e| e.to_string())
+}
+
+fn stamp(t: time::OffsetDateTime) -> Result<String, String> {
+    t.format(&time::format_description::well_known::Rfc3339)
+        .map_err(|e| e.to_string())
+}
+
+fn overlaps(start: time::OffsetDateTime, end: time::OffsetDateTime, busy: &Value) -> bool {
+    let Ok(busy_start) = parse_when(busy.get("start").and_then(Value::as_str).unwrap_or("")) else {
         return false;
     };
-    let Ok(busy_end) =
-        chrono::DateTime::parse_from_rfc3339(busy.get("end").and_then(Value::as_str).unwrap_or(""))
-    else {
+    let Ok(busy_end) = parse_when(busy.get("end").and_then(Value::as_str).unwrap_or("")) else {
         return false;
     };
     start < busy_end && end > busy_start

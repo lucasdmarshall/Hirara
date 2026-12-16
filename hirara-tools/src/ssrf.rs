@@ -1,6 +1,22 @@
-//! Same accept/reject decision as `hirara-native` `guard::reason`. DNS stays
-//! with `web_fetch`; this only refuses a URL whose host is already a literal.
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+//! Same accept/reject decision as `hirara-native` `guard::reason`. A hostname
+//! is resolved and refused when any address is not globally routable.
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+
+thread_local! {
+    static HOST_FIXTURE: RefCell<HashMap<String, Vec<IpAddr>>> = RefCell::new(HashMap::new());
+}
+
+/// Test seam. Production calls do not set this; a hostname is resolved for real.
+pub fn set_host_fixture(host: &str, addresses: &[IpAddr]) {
+    HOST_FIXTURE.with(|map| {
+        map.borrow_mut().insert(
+            host.trim_end_matches('.').to_ascii_lowercase(),
+            addresses.to_vec(),
+        );
+    });
+}
 
 pub fn public_http_url(url: &str) -> bool {
     let Some(rest) = url
@@ -32,8 +48,26 @@ pub fn public_http_url(url: &str) -> bool {
     }
     match host.parse::<IpAddr>() {
         Ok(ip) => reason(ip).is_none(),
-        Err(_) => !lower.chars().all(|c| c.is_ascii_digit() || c == '.'),
+        Err(_) => {
+            if lower.chars().all(|c| c.is_ascii_digit() || c == '.') {
+                return false;
+            }
+            addresses_are_public(&lower)
+        }
     }
+}
+
+fn addresses_are_public(host: &str) -> bool {
+    let fixture = HOST_FIXTURE.with(|map| map.borrow().get(host).cloned());
+    let addresses = if let Some(addresses) = fixture {
+        addresses
+    } else {
+        match (host, 0).to_socket_addrs() {
+            Ok(found) => found.map(|addr| addr.ip()).collect(),
+            Err(_) => return false,
+        }
+    };
+    !addresses.is_empty() && addresses.iter().all(|ip| reason(*ip).is_none())
 }
 
 fn reason(ip: IpAddr) -> Option<&'static str> {
